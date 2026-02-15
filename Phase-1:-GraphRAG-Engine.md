@@ -17,6 +17,8 @@ By the end of this phase, we had a working system that:
 - Builds a **directed knowledge graph** with PageRank centrality scores
 - Detects **meaningful topic communities** using the Louvain algorithm
 - Generates **LLM-powered community summaries** for each cluster
+- Tracks **entity-to-chunk provenance** — every entity traces back to the exact text passages it was extracted from
+- Renders an **interactive standalone HTML visualization** with Cytoscape.js — click entities to expand their source chunks
 - Embeds all entities and chunks into a **vector store** (sqlite-vec)
 - Answers questions using **triple-factor retrieval** that combines semantic similarity, temporal relevance, and graph importance
 
@@ -115,7 +117,7 @@ Each major subsystem has its own wiki page:
 
 - **[[GraphRAG Pipeline Architecture]]** — The 6-stage pipeline explained in detail
 - **[[Multi-Source Ingestion]]** — Source fetching, chunking, entity extraction, cross-document merging
-- **[[Knowledge Graph and Communities]]** — NetworkX graph, PageRank, Louvain communities, ipycytoscape visualization
+- **[[Knowledge Graph and Communities]]** — NetworkX graph, PageRank, Louvain communities, Cytoscape.js visualization with chunk expansion
 - **[[Triple-Factor Retrieval]]** — The scoring formula, content-type-aware temporal decay, Navigator queries
 - **[[Key Learnings and Design Decisions]]** — Every surprise, pitfall, and architectural insight from prototyping
 

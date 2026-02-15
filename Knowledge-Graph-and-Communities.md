@@ -146,9 +146,15 @@ And produces a structured summary with a title, executive summary, and key insig
 
 ## Interactive Visualization
 
-### ipycytoscape
+### Why Standalone HTML, Not ipycytoscape
 
-We use [ipycytoscape](https://github.com/cytoscape/ipycytoscape) — a Jupyter widget wrapping Cytoscape.js — to render the graph interactively inside the notebook.
+We initially implemented visualization using [ipycytoscape](https://github.com/cytoscape/ipycytoscape) — a Jupyter widget wrapping Cytoscape.js. However, we hit a **JupyterLab widget compatibility issue**: JupyterLab installed system-wide (via Homebrew) couldn't see `ipywidgets` installed in the project's virtual environment, so the widget rendered as empty space.
+
+Rather than debug JupyterLab extension plumbing, we switched to **standalone HTML** using Cytoscape.js CDN directly. This turned out to be strictly better:
+- Opens in a full browser tab via `webbrowser.open()` — more screen real estate
+- No widget dependencies or JupyterLab version coupling
+- The same Cytoscape.js library we'll use in production
+- Richer interaction (sidebar panels, tooltips, chunk expansion) that widgets can't easily provide
 
 ### Visual Encoding
 
@@ -158,7 +164,7 @@ Every visual property carries meaning:
 |----------------|---------|-------|
 | **Node color** | Community membership | 15-color palette, one per community |
 | **Node size** | PageRank | 20px (lowest) to 80px (highest), linearly scaled |
-| **Node shape** | Entity type | Diamond = PERSON, Rectangle = PRODUCT, Round-rect = CONCEPT, Hexagon = LOCATION, Ellipse = other |
+| **Node shape** | All ellipse (circle) | Uniform shape for visual clarity |
 | **Edge direction** | Relationship direction | Arrow from source → target |
 | **Edge opacity** | — | 60% to reduce visual clutter |
 
@@ -174,14 +180,29 @@ COSE naturally clusters communities together because intra-community edges are d
 
 ### Interaction
 
-- **Click** a node to see its highlighted connections
-- **Click** an edge to see the relationship description
+- **Click** an entity node to expand its source text chunks as satellite nodes
+- **Hover** over a chunk node to see the full text in a tooltip
+- **Click** a chunk card in the sidebar to highlight the corresponding node in the graph
 - **Drag** nodes to rearrange the layout
 - **Zoom** to explore dense clusters
+- **Fit / Re-layout / Reset** controls in the sidebar
+
+### Entity-to-Chunk Provenance
+
+A key feature of the visualization is **bidirectional entity-chunk navigation**. When you click an entity:
+
+1. Its source text chunks appear as small cyan nodes arranged in a circle around the entity
+2. Dashed cyan edges connect the entity to its chunks
+3. Hovering over a chunk node shows the full text passage in a tooltip
+4. The sidebar shows expandable chunk cards with source IDs
+
+This closes the loop between abstract knowledge (entities in the graph) and concrete evidence (the exact text passages they were extracted from). You can trace any entity back to the words that created it.
+
+The provenance data flows through the pipeline as an `entity_chunk_map` — a dict mapping entity names to lists of `{chunk_index, source_id}` references, built during extraction in notebook 01 and consumed by the visualization in notebook 02.
 
 ### Community Legend
 
-A printed legend maps colors to communities with member lists, making it easy to identify clusters in the visualization.
+A color-coded legend in the sidebar maps community colors to community titles with member counts, making it easy to identify clusters in the visualization.
 
 ---
 

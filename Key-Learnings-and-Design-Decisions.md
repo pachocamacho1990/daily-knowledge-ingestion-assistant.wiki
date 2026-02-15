@@ -219,7 +219,77 @@ Phase 1 ensures each document contributes a clean, consolidated entity. Phase 2 
 | 600-char chunks, 100 overlap | Validated | Good balance for entity extraction, entities aren't split |
 | Multi-source pipeline | Validated | 7 sources, cross-document entity merge works |
 | Content-type-aware decay | Validated | Per-entity half-lives based on source content type |
+| Standalone Cytoscape.js HTML | Validated | Better than Jupyter widgets — full browser tab, no extension issues, same lib as production |
+| Entity-chunk provenance | Validated | Enables tracing entities back to exact source text, critical for explainability |
 | Jupyter for prototyping | Validated | Fast iteration, visible intermediate state, executable documentation |
+
+---
+
+### 12. ipycytoscape Doesn't Work with System-Installed JupyterLab
+
+**The problem:** ipycytoscape (and ipywidgets) were installed in the project's virtual environment, but JupyterLab was installed system-wide via Homebrew. JupyterLab couldn't find the `jupyterlab_widgets` extension — the widget rendered as empty space.
+
+**The solution:** Replaced ipycytoscape entirely with **standalone HTML** using Cytoscape.js CDN. The notebook generates a self-contained HTML file and opens it via `webbrowser.open()`.
+
+This turned out to be strictly better:
+- Full browser tab instead of a small Jupyter widget
+- No widget extension compatibility issues
+- Same Cytoscape.js library that production will use
+- Richer interaction model (sidebars, tooltips, chunk expansion)
+- Removed two dependencies (ipycytoscape, ipywidgets)
+
+**Production implication:** Jupyter widgets add fragile coupling between Python packages and JupyterLab extensions. For complex visualizations, standalone HTML is more portable and more capable. This also validated our production choice of Cytoscape.js.
+
+---
+
+### 13. Cytoscape.js Silently Fails on Empty Node IDs
+
+**The problem:** After generating the HTML visualization, the graph rendered as a black screen with only the sidebar visible. The JSON was valid (147 elements), the CDN loaded correctly, and there were no JavaScript console errors.
+
+**Root cause:** An entity with an empty string name (`""`, type UNKNOWN) from extraction created a node with an empty ID. Cytoscape.js silently fails when it encounters an empty-string node ID — it doesn't throw an error, it just doesn't render anything.
+
+**The fix:** Filter out nodes with empty or whitespace-only names before building the Cytoscape elements array:
+
+```python
+if not node or not node.strip():
+    skipped += 1
+    continue
+```
+
+**Production implication:** Always validate entity names during extraction. Add a post-extraction cleanup step that removes entities with empty names, single-character names, or obviously invalid entries. The silent failure mode makes this particularly dangerous — you get no error, just a broken visualization.
+
+---
+
+### 14. sqlite-vec Virtual Tables Can't Be Dropped Without the Extension
+
+**The problem:** Notebook 02 creates SQLite tables (entities, relationships, etc.) and notebook 03 adds sqlite-vec virtual tables (entity_embeddings, chunk_embeddings). When re-running notebook 02, `DROP TABLE IF EXISTS` on the vec0 virtual tables raised `OperationalError: no such module: vec0` because notebook 02 doesn't load the sqlite-vec extension.
+
+**The fix:** Delete the entire database file (`DB_PATH.unlink()`) before recreating it, instead of trying to drop individual tables.
+
+**Production implication:** sqlite-vec virtual tables have different lifecycle semantics than regular tables. If your application uses multiple entry points that touch the same database, you need either: (a) every entry point loads all required extensions, or (b) a clean-slate approach where you recreate the database. For the notebook prototyping flow, file deletion is the right approach.
+
+---
+
+### 15. Entity-to-Chunk Provenance Must Be Tracked During Extraction
+
+**The problem:** After building the graph, there was no way to trace an entity back to the source text passages it was extracted from. The extraction step produced entities but didn't record *which chunks* each entity came from.
+
+**The solution:** Build an `entity_chunk_map` during extraction that maps entity names to lists of `{chunk_index, source_id}`:
+
+```python
+entity_chunk_map: dict[str, list[dict]] = {}
+for doc in all_documents:
+    result = source_results[doc.source_id]
+    for entity in result["entities"]:
+        key = entity.name
+        entry = {"chunk_index": entity.source_chunk, "source_id": doc.source_id}
+        if entry not in entity_chunk_map[key]:
+            entity_chunk_map[key].append(entry)
+```
+
+This map is saved in `extraction_results.json` and consumed by the visualization to enable click-to-expand chunk browsing.
+
+**Production implication:** Provenance tracking should be a first-class concern from the start. Every derived artifact (entity, relationship, claim, community summary) should trace back to its source evidence. This enables explainability ("why does this entity exist?") and debugging ("where did this wrong entity come from?").
 
 ---
 
@@ -230,6 +300,10 @@ Phase 1 ensures each document contributes a clean, consolidated entity. Phase 2 
 2. **Test prompt robustness early.** The brace-escaping and markdown-wrapping issues cost debugging time. A prompt test suite (even just a few examples) would have caught these immediately.
 
 3. **Profile memory earlier.** The `OLLAMA_MAX_LOADED_MODELS` issue only appeared when we started switching between chat and embedding models. Understanding the memory budget upfront would have saved time.
+
+4. **Skip Jupyter widgets for visualization.** Standalone HTML with Cytoscape.js CDN is more capable, more portable, and eliminates the JupyterLab extension compatibility problem entirely. Widgets add fragile coupling that isn't worth it for complex interactive visualizations.
+
+5. **Track provenance from the start.** The entity-to-chunk mapping should have been built into extraction from day one, not retrofitted. Every derived artifact should carry a reference to its source evidence.
 
 ---
 
