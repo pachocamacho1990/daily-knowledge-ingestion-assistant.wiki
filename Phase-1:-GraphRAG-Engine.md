@@ -45,8 +45,8 @@ This is exactly what DKIA needs — a system that can process diverse overnight 
 ## The Pipeline at a Glance
 
 ```
-Documents ──→ Chunks ──→ Entities/Relations/Claims ──→ Graph ──→ Communities ──→ Embeddings ──→ Retrieval
-   (7)         (40-60)        (80-150 / 40-80 / 30-60)    (NetworkX)  (Louvain)     (sqlite-vec)   (Triple-factor)
+Documents ──→ Chunks ──→ Entities/Relations/Claims ──→ Graph ──→ Communities ──→ Summaries ──→ SQLite ──→ Viz ──→ Embeddings ──→ Retrieval
+   (7)         (40-60)        (80-150 / 40-80 / 30-60)    (NetworkX)  (Louvain)       (LLM)       (persist) (Cytoscape.js) (sqlite-vec) (Triple-factor)
 ```
 
 Each stage is implemented in one of three notebooks:
@@ -54,7 +54,7 @@ Each stage is implemented in one of three notebooks:
 | Notebook | Pipeline Stages | Runtime |
 |----------|----------------|---------|
 | `01_graphrag_extraction.ipynb` | Fetch → Chunk → Extract → Merge | 8-15 min |
-| `02_graph_construction_communities.ipynb` | Graph → Communities → Visualization → SQLite | 2-4 min |
+| `02_graph_construction_communities.ipynb` | Graph → Communities → Summaries → SQLite → Visualization | 2-4 min |
 | `03_embeddings_vector_search.ipynb` | Embed → Vector Store → Retrieval → Navigator | 2-3 min |
 
 Notebooks run sequentially: **01 → 02 → 03**. Each passes data to the next via `extraction_results.json` and `graphrag.db`.

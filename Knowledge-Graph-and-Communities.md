@@ -180,7 +180,8 @@ COSE naturally clusters communities together because intra-community edges are d
 
 ### Interaction
 
-- **Click** an entity node to expand its source text chunks as satellite nodes
+- **Click** an entity node to expand its source text chunks as satellite nodes, and see its community summary in the sidebar
+- **Click** a community in the legend to focus that cluster and see its LLM-generated summary (title, executive summary, key insights)
 - **Hover** over a chunk node to see the full text in a tooltip
 - **Click** a chunk card in the sidebar to highlight the corresponding node in the graph
 - **Drag** nodes to rearrange the layout
@@ -200,9 +201,19 @@ This closes the loop between abstract knowledge (entities in the graph) and conc
 
 The provenance data flows through the pipeline as an `entity_chunk_map` — a dict mapping entity names to lists of `{chunk_index, source_id}` references, built during extraction in notebook 01 and consumed by the visualization in notebook 02.
 
+### Community Summaries in the Visualization
+
+Because the visualization runs as the final step in notebook 02 (after LLM community summaries are generated and stored in SQLite), each community's summary is embedded directly in the HTML. This means:
+
+- The **legend** shows each community's LLM-generated title (e.g., "Voyager 1 Space Exploration Community") rather than just "C40"
+- Clicking a **community in the legend** shows the full summary in the sidebar: title, executive summary, key insights, and member list
+- Clicking an **entity node** shows its community summary below the entity details
+
+This connects the graph-level structure (communities) with the LLM-level understanding (what each community means).
+
 ### Community Legend
 
-A color-coded legend in the sidebar maps community colors to community titles with member counts, making it easy to identify clusters in the visualization.
+A color-coded legend in the sidebar maps community colors to their LLM-generated titles with member counts. Clicking any community entry focuses the graph on that cluster and displays the full summary.
 
 ---
 

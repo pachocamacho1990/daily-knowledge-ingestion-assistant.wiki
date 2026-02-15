@@ -201,8 +201,8 @@ NB 01                          NB 02                          NB 03
 │ Extract all      │──JSON──→│ PageRank + cent. │──SQLite─→│ Store in vec     │
 │ Merge cross-doc  │          │ Louvain communities│        │ Triple-factor    │
 │ Save JSON        │          │ Community summaries│        │ Navigator query  │
-└──────────────────┘          │ ipycytoscape viz │          └──────────────────┘
-                              │ Save to SQLite   │
+└──────────────────┘          │ Save to SQLite   │          └──────────────────┘
+                              │ Cytoscape.js viz │
                               └──────────────────┘
 ```
 
