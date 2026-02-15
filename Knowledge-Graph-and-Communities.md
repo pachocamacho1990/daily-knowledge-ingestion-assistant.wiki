@@ -146,6 +146,8 @@ And produces a structured summary with a title, executive summary, and key insig
 
 ## Interactive Visualization
 
+![DKIA Knowledge Graph — Interactive Cytoscape.js visualization showing community-colored nodes, PageRank sizing, and sidebar with entity details and community summaries](knowledge-graph.png)
+
 ### Why Standalone HTML, Not ipycytoscape
 
 We initially implemented visualization using [ipycytoscape](https://github.com/cytoscape/ipycytoscape) — a Jupyter widget wrapping Cytoscape.js. However, we hit a **JupyterLab widget compatibility issue**: JupyterLab installed system-wide (via Homebrew) couldn't see `ipywidgets` installed in the project's virtual environment, so the widget rendered as empty space.
