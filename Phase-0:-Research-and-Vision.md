@@ -1,6 +1,7 @@
 # Phase 0: Research and Vision
 
-> **Status:** Completed — February 6-13, 2026
+> **Dates:** February 6 – 13, 2026
+> **Status:** Completed
 > **Artifacts:** Market research, architecture plan, 3 design concept mockups
 
 ---

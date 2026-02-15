@@ -30,15 +30,15 @@ DKIA has two components working side by side:
 
 This wiki documents the evolution of DKIA from concept to working product. Each phase captures the architecture decisions, the complex logic, and the lessons learned along the way.
 
-| Phase | Status | Description | Wiki |
-|-------|--------|-------------|------|
-| **Phase 0: Research & Vision** | Completed | Problem statement, market research (30+ products, 25+ OSS), architecture plan, 3 design concepts | [[Phase 0: Research and Vision]] |
-| **Phase 1: GraphRAG Engine** | Completed | Core pipeline: entity extraction, knowledge graph, community detection, triple-factor retrieval | [[Phase 1: GraphRAG Engine]] |
-| Phase 2: Production Modules | Upcoming | Extract notebook logic into Python modules (`src/`) | — |
-| Phase 3: FastAPI Backend | Upcoming | REST API, SSE streaming, query endpoints | — |
-| Phase 4: Frontend & Visualization | Upcoming | Jinja2 + HTMX + Cytoscape.js split-pane UI | — |
-| Phase 5: Source Connectors | Upcoming | RSS, Hacker News, arXiv ingestion with APScheduler | — |
-| Phase 6: Docker Packaging | Upcoming | Container deployment on separate Mac | — |
+| Phase | Dates | Status | Description | Wiki |
+|-------|-------|--------|-------------|------|
+| **Phase 0: Research & Vision** | Feb 6 – 13, 2026 | Completed | Problem statement, market research (30+ products, 25+ OSS), architecture plan, 3 design concepts | [[Phase 0: Research and Vision]] |
+| **Phase 1: GraphRAG Engine** | Feb 14 – 15, 2026 | Completed | Core pipeline: entity extraction, knowledge graph, community detection, triple-factor retrieval | [[Phase 1: GraphRAG Engine]] |
+| Phase 2: Production Modules | — | Upcoming | Extract notebook logic into Python modules (`src/`) | — |
+| Phase 3: FastAPI Backend | — | Upcoming | REST API, SSE streaming, query endpoints | — |
+| Phase 4: Frontend & Visualization | — | Upcoming | Jinja2 + HTMX + Cytoscape.js split-pane UI | — |
+| Phase 5: Source Connectors | — | Upcoming | RSS, Hacker News, arXiv ingestion with APScheduler | — |
+| Phase 6: Docker Packaging | — | Upcoming | Container deployment on separate Mac | — |
 
 ---
 

@@ -1,6 +1,7 @@
 # Phase 1: GraphRAG Engine
 
-> **Status:** Completed — February 15, 2026
+> **Dates:** February 14 – 15, 2026
+> **Status:** Completed
 > **Branch:** `feature/graphrag-backend-engine`
 > **Artifacts:** 3 Jupyter notebooks implementing the full pipeline
 
