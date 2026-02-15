@@ -32,6 +32,7 @@ This wiki documents the evolution of DKIA from concept to working product. Each 
 
 | Phase | Status | Description | Wiki |
 |-------|--------|-------------|------|
+| **Phase 0: Research & Vision** | Completed | Problem statement, market research (30+ products, 25+ OSS), architecture plan, 3 design concepts | [[Phase 0: Research and Vision]] |
 | **Phase 1: GraphRAG Engine** | Completed | Core pipeline: entity extraction, knowledge graph, community detection, triple-factor retrieval | [[Phase 1: GraphRAG Engine]] |
 | Phase 2: Production Modules | Upcoming | Extract notebook logic into Python modules (`src/`) | — |
 | Phase 3: FastAPI Backend | Upcoming | REST API, SSE streaming, query endpoints | — |
@@ -57,6 +58,12 @@ This wiki documents the evolution of DKIA from concept to working product. Each 
 
 ## Navigation
 
+### Phase 0: Research & Vision
+- [[Phase 0: Research and Vision]] — The problem statement, philosophy, and what motivated this project
+- [[Market Landscape]] — 30+ commercial products, 25+ open-source projects, and where they all fall short
+- [[Architecture Vision]] — Full system design: deployment, 5-level summarization, database schema, 10-step plan
+- [[Design Explorations]] — Three visual identity concepts (Observatory, Morning Edition, Briefing Room)
+
 ### Phase 1: GraphRAG Engine
 - [[Phase 1: GraphRAG Engine]] — Overview and what was accomplished
 - [[GraphRAG Pipeline Architecture]] — The 6-stage pipeline from documents to answers
@@ -69,4 +76,4 @@ This wiki documents the evolution of DKIA from concept to working product. Each 
 
 > *This wiki is a living document. It grows with each phase of development.*
 >
-> **Started:** February 15, 2026
+> **Started:** February 6, 2026

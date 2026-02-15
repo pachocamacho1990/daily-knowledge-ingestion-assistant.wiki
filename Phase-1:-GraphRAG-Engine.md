@@ -146,4 +146,4 @@ Key additions for production: retry logic for LLM calls, graceful handling of ma
 
 ---
 
-[[Home]] | [[GraphRAG Pipeline Architecture]] →
+← [[Phase 0: Research and Vision]] | [[Home]] | [[GraphRAG Pipeline Architecture]] →
