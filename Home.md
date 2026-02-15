@@ -1,1 +1,72 @@
-Welcome to the daily-knowledge-ingestion-assistant wiki!
+# Daily Knowledge Ingestion Assistant (DKIA)
+
+**A personal knowledge navigation system that ingests content from multiple sources overnight, builds a knowledge graph, and lets you explore it through conversation and interactive visualization.**
+
+The core belief behind this project: **this is about the future of education** — optimizing how humans learn from large volumes of data.
+
+---
+
+## The Product
+
+DKIA has two components working side by side:
+
+| Component | What It Does |
+|-----------|-------------|
+| **The Navigator** | Conversational chat interface (~40% of screen). You drive discovery each morning through questions. The AI has processed everything overnight and guides you on where to look, why it matters, and how to approach it. |
+| **The Visualization Platform** | Interactive knowledge graph powered by Cytoscape.js (~60% of screen). Shows entities, relationships, and topic clusters as a living map. Nodes sized by importance, colored by category, clustered by community. |
+
+---
+
+## Design Principles
+
+- **100% open-source** — No paid APIs, no proprietary services
+- **Runs locally** — Ollama on Apple Silicon with Metal GPU acceleration
+- **Privacy-first** — Your knowledge graph stays on your machine
+- **Overnight processing** — Heavy computation happens while you sleep; mornings are for exploration
+
+---
+
+## Build Phases
+
+This wiki documents the evolution of DKIA from concept to working product. Each phase captures the architecture decisions, the complex logic, and the lessons learned along the way.
+
+| Phase | Status | Description | Wiki |
+|-------|--------|-------------|------|
+| **Phase 1: GraphRAG Engine** | Completed | Core pipeline: entity extraction, knowledge graph, community detection, triple-factor retrieval | [[Phase 1: GraphRAG Engine]] |
+| Phase 2: Production Modules | Upcoming | Extract notebook logic into Python modules (`src/`) | — |
+| Phase 3: FastAPI Backend | Upcoming | REST API, SSE streaming, query endpoints | — |
+| Phase 4: Frontend & Visualization | Upcoming | Jinja2 + HTMX + Cytoscape.js split-pane UI | — |
+| Phase 5: Source Connectors | Upcoming | RSS, Hacker News, arXiv ingestion with APScheduler | — |
+| Phase 6: Docker Packaging | Upcoming | Container deployment on separate Mac | — |
+
+---
+
+## Technical Foundation
+
+| Component | Choice | Why |
+|-----------|--------|-----|
+| Language | Python 3.12+ | Ecosystem for ML/NLP, async support |
+| LLM Runtime | Ollama (host-native) | Metal GPU acceleration, no cloud dependency |
+| Chat Model | `qwen2.5:3b` | Fits in 8GB RAM alongside embeddings model |
+| Embedding Model | `nomic-embed-text` (768-dim) | Fast, good quality, local |
+| Database | SQLite + sqlite-vec | No external services, sufficient for MVP scale |
+| Graph Algorithms | NetworkX + python-louvain | PageRank, centrality, community detection |
+| Retrieval | Triple-factor scoring | Semantic similarity + temporal decay + graph centrality |
+
+---
+
+## Navigation
+
+### Phase 1: GraphRAG Engine
+- [[Phase 1: GraphRAG Engine]] — Overview and what was accomplished
+- [[GraphRAG Pipeline Architecture]] — The 6-stage pipeline from documents to answers
+- [[Multi-Source Ingestion]] — Fetching 7 sources across 5 domains with offline fallbacks
+- [[Knowledge Graph and Communities]] — Graph construction, PageRank, Louvain clustering, visualization
+- [[Triple-Factor Retrieval]] — The scoring formula that beats pure semantic search
+- [[Key Learnings and Design Decisions]] — What we discovered during prototyping
+
+---
+
+> *This wiki is a living document. It grows with each phase of development.*
+>
+> **Started:** February 15, 2026
