@@ -53,20 +53,27 @@ class SourceDocument:
 
 The `source_id` is the primary key that flows through the entire pipeline — from fetching through extraction, graph construction, and retrieval. When a user asks a question and gets results, each result carries `source_refs` back to these IDs.
 
-### arXiv Fetching
+### arXiv Fetching (Full PDFs)
 
-For academic papers, we use the `arxiv` Python client to fetch abstracts by paper ID:
+For academic papers, we download the full PDF and extract text using `pymupdf`:
 
 ```python
 client = arxiv.Client()
 search = arxiv.Search(id_list=["2404.16130"])
-results = list(client.results(search))
-content = f"{paper.title}.\n{paper.summary}"
+paper = next(client.results(search))
+pdf_path = paper.download_pdf(dirpath="/tmp")
+
+doc = pymupdf.open(pdf_path)
+text = "\n".join(page.get_text() for page in doc)
+doc.close()
 ```
 
-We only use titles + abstracts (not full PDFs) for two reasons:
-1. Abstracts are sufficient for entity extraction at prototype scale
-2. Full papers would overwhelm a 3B-parameter model's context window
+This produces ~90K characters per paper (vs ~1.5K for abstracts alone) — a **60x increase** in content per paper. The full text covers methodology, experimental results, references, and discussion sections that abstracts omit entirely.
+
+The initial prototype used abstracts only, but switching to full PDFs was essential because:
+1. Abstracts produce too few entities for meaningful graph structure
+2. The relationship and claims extraction quality improves dramatically with full context
+3. The chunking strategy (600 chars) naturally handles the increased content — it just produces more chunks per paper (~193 for a 26-page paper)
 
 ### Web Fetching
 
@@ -102,6 +109,8 @@ The fetch functions try the live source first and fall back silently:
   [FALLBACK] web:quanta-memory: Download failed
 ```
 
+**Source limits for debugging:** Configurable `ARXIV_LIMIT` and `WEB_LIMIT` variables allow running with a single source (e.g., `ARXIV_LIMIT=1, WEB_LIMIT=0`) for fast iteration without waiting for the full 7-source pipeline.
+
 **Production implication:** The fallback pattern becomes a caching layer. Overnight processing fetches fresh content; if a source is unavailable, the system uses the most recent cached version.
 
 ---
@@ -132,99 +141,87 @@ Typical results: each ~1000-1500 character source produces 2-4 chunks. Total acr
 
 ## Entity Extraction
 
-For each chunk, three LLM extraction passes run sequentially:
+Extraction is **configurable via `EXTRACTION_MODE`** — the pipeline supports three modes:
 
-### Pass 1: Entities
+| Mode | Entity Extraction | Relationship Extraction | Claims | Per-Chunk Speed |
+|------|-------------------|------------------------|--------|-----------------|
+| `llm` | LLM (qwen2.5:3b) | LLM | LLM | ~18s |
+| `nlp` | GLiNER (zero-shot NER) | Co-occurrence | None | <0.1s |
+| `hybrid` (default) | GLiNER (zero-shot NER) | LLM | LLM | ~3s |
 
-The LLM extracts named entities with a fixed type taxonomy:
+### GLiNER: Zero-Shot NER for Entity Extraction
 
-```
-PERSON | ORGANIZATION | LOCATION | EVENT | PRODUCT | DATE | MONEY | CONCEPT
-```
+In `nlp` and `hybrid` modes, entity extraction uses [GLiNER](https://github.com/urchade/gliner) (`urchade/gliner_small-v2.1`, ~166 MB, CPU) — a zero-shot Named Entity Recognition model. Entity types are specified at inference time:
 
-Prompt structure:
-```
-You are an expert at extracting named entities from text.
-Extract all named entities... Return ONLY valid JSON array.
-[examples]
-TEXT: {chunk}
-JSON OUTPUT:
+```python
+GLINER_LABELS = ["person", "organization", "location", "event",
+                 "product", "date", "money", "concept"]
 ```
 
-Key design decisions in the prompt:
+This maps directly to the project's entity taxonomy — no label conversion needed. GLiNER is **multilingual by default**, handling English, Spanish, and other languages with a single model (no per-language downloads). It was chosen over spaCy, which proved incompatible with Python 3.14 due to a pydantic v1 dependency.
+
+The model is lazy-loaded and cached:
+
+```python
+_GLINER_MODEL = None
+def get_gliner_model():
+    global _GLINER_MODEL
+    if _GLINER_MODEL is None:
+        _GLINER_MODEL = GLiNER.from_pretrained("urchade/gliner_small-v2.1")
+    return _GLINER_MODEL
+```
+
+### LLM Entity Extraction (llm mode)
+
+The LLM extracts named entities with a fixed type taxonomy. Key prompt design decisions:
 - **UPPERCASE names** — Forces consistency so "NASA" and "nasa" don't become separate entities
 - **Fixed type taxonomy** — Prevents the LLM from inventing types like "TECHNOLOGY" or "THEORY"
 - **JSON-only output** — No explanatory text, just parseable data
 
-### Pass 2: Relationships
+### Relationship Extraction
 
-Given the chunk AND its extracted entities, the LLM identifies connections:
+**LLM mode (llm/hybrid):** Given the chunk and its extracted entities, the LLM identifies connections (source → target, description, strength 1-10 normalized to 0-1). Only runs if the chunk produced 2+ entities.
 
-```
-ENTITIES: NASA, JWST, ESA, L2
-TEXT: {chunk}
-```
+**Co-occurrence mode (nlp):** Entities appearing in the same sentence are linked with a co-occurrence relationship (fixed strength 0.5, sentence text as description). Fast but lower quality — no semantic understanding of the relationship type.
 
-Only runs if the chunk produced 2+ entities. Each relationship has a strength score (1-10) normalized to 0-1.
+### Claims Extraction
 
-### Pass 3: Claims
-
-Factual statements extracted independently (no entity list needed):
-
-```
-FACT | EVENT | STATEMENT | METRIC | PREDICTION
-```
-
-Claims link to subject entities and optionally to dates — essential for temporal reasoning in retrieval.
+Factual statements categorized as FACT, EVENT, STATEMENT, METRIC, or PREDICTION. Claims link to subject entities and optionally to dates — essential for temporal reasoning in retrieval. **Only available in llm and hybrid modes.**
 
 ### The Unified Extraction Loop
 
-All three passes run in a single loop per document with progress tracking:
+All passes run in a single loop per document with progress tracking and **skip-on-error resilience**:
 
 ```
-[1/7] arxiv:2404.16130: From Local to Global: A Graph RAG...
-  3 chunks to process
-  Chunk 1/3: 5E 3R 2C
-  Chunk 2/3: 4E 2R 3C
-  Chunk 3/3: 3E 0R 1C
-  => 12E, 5R, 6C
+[1/7] arxiv:2404.16130: From Local to Global: A Graph RAG... (mode=hybrid)
+  193 chunks to process
+  Chunk 1/193: 5E 3R 2C
+  Chunk 2/193: 4E 2R 3C
+  ...
+  Chunk 150/193: SKIPPED (TimeoutException: read timed out)
+  ...
+  => 890E, 420R, 310C (2 skipped)
 ```
 
-A `time.sleep(0.5)` between LLM calls prevents overwhelming Ollama on memory-constrained machines.
+**Retry logic** (2 attempts with exponential backoff) handles transient LLM timeouts. Failed chunks are logged with diagnostics but don't crash the pipeline — essential when processing 1,200+ chunks where occasional failures are expected.
 
 ### JSON Parsing Robustness
 
-Small models like `qwen2.5:3b` sometimes wrap JSON in markdown code blocks:
+Small models like `qwen2.5:3b` sometimes wrap JSON in markdown code blocks. The `_parse_llm_json()` helper strips markdown wrapping. Parse failures are caught and logged but don't halt the pipeline.
 
-````
-```json
-[{"name": "NASA", "type": "ORGANIZATION", ...}]
-```
-````
+### Language Detection
 
-The `_parse_llm_json()` helper handles this:
-
-```python
-def _parse_llm_json(response: str) -> list:
-    json_str = response.strip()
-    if json_str.startswith("```"):
-        json_str = json_str.split("```")[1]
-        if json_str.startswith("json"):
-            json_str = json_str[4:]
-    return json.loads(json_str.strip())
-```
-
-Parse failures are caught and logged but don't halt the pipeline — a chunk that fails extraction is simply skipped.
+Each document's language is detected via `langdetect` and stored as metadata (`doc_languages` dict). This is for export and analytics — GLiNER handles multilingual content natively without needing language information.
 
 ---
 
-## Cross-Document Entity Merging
+## Cross-Document Entity Merging and Semantic Grouping
 
-This is the key innovation that makes multi-source processing valuable.
+This is where multi-source processing becomes valuable — merging entities across documents and grouping near-duplicates.
 
-### Two-Phase Deduplication
+### Phase 1: Exact-Name Deduplication
 
-**Phase 1: Within each document.** The same entity often appears in multiple chunks of the same document. Descriptions are merged with a `|` separator:
+**Within each document:** The same entity often appears in multiple chunks. Descriptions are merged with a `|` separator:
 
 ```
 "JWST" (chunk 1): "The James Webb Space Telescope, launched in 2021"
@@ -232,14 +229,23 @@ This is the key innovation that makes multi-source processing valuable.
 → Merged: "The James Webb Space Telescope, launched in 2021 | JWST operates at the L2 Lagrange point"
 ```
 
-**Phase 2: Across all documents.** Entities with the same uppercase name from different sources are merged, and an `entity_source_map` is built:
+**Across all documents:** Entities with the same uppercase name from different sources are merged, and two provenance maps are built:
 
 ```python
 entity_source_map = {
     "NASA": ["arxiv:2304.04869", "web:planetary-voyager"],
     "LARGE LANGUAGE MODELS": ["arxiv:2404.16130", "arxiv:2404.18021", "web:imf-ai-economy"],
 }
+
+entity_chunk_map = {
+    "NASA": [
+        {"chunk_index": 5, "source_id": "arxiv:2304.04869"},
+        {"chunk_index": 42, "source_id": "web:planetary-voyager"},
+    ],
+}
 ```
+
+The `entity_chunk_map` enables bidirectional entity-chunk navigation in the visualization — click an entity to see the exact text passages it was extracted from.
 
 ### What Cross-Source Entities Tell Us
 
@@ -251,17 +257,65 @@ Entities appearing in multiple sources are the **bridge nodes** of the knowledge
 
 These bridge entities naturally get high **betweenness centrality** in the graph, which feeds into the graph centrality component of [[Triple-Factor Retrieval]].
 
+### Phase 2: Semantic Entity Grouping
+
+Exact-name matching catches identical entities but misses near-duplicates:
+- "GRAPH RAG" vs "GRAPHRAG"
+- "LLM" vs "LARGE LANGUAGE MODEL"
+- "FTC" vs "FEDERAL TRADE COMMISSION"
+
+The semantic grouping layer uses **embedding similarity** to find and group these near-duplicates:
+
+1. **Embed all entities** using `nomic-embed-text` — each entity is represented as `"NAME (TYPE): description"`
+2. **Compute all-pairs cosine similarity** via numpy (NxN matrix)
+3. **Preview top-25 similar pairs** — shows the highest-similarity pairs so the threshold can be tuned before grouping
+4. **Group transitively** using Union-Find — if A is similar to B and B is similar to C, all three join the same group
+
+```python
+SIMILARITY_THRESHOLD = 0.85  # Configurable
+```
+
+The **Union-Find data structure** ensures transitive grouping:
+
+```python
+class UnionFind:
+    def find(self, x):     # Path compression
+    def union(self, x, y): # Union by rank
+```
+
+For each pair of entities with similarity >= threshold, `union()` joins their groups. After processing all pairs, `find()` reveals the final group membership.
+
+**Key design principle:** Original entities are **never modified**. The grouping is a separate non-destructive overlay:
+
+```python
+semantic_entity_groups = [
+    {
+        "group_id": 0,
+        "canonical": "LARGE LANGUAGE MODELS",  # Most-described member
+        "members": ["LARGE LANGUAGE MODELS", "LLM", "LLMS"],
+        "member_similarities": {"LLM": 0.923, "LLMS": 0.891}
+    },
+    ...
+]
+entity_to_semantic_group = {"LLM": 0, "LLMS": 0, "LARGE LANGUAGE MODELS": 0, ...}
+```
+
+This preserves the integrity of extraction results while enabling compound node visualization downstream (quarks inside protons — individual entities grouped under a canonical representative).
+
 ### Source Provenance in the Output
 
 The multi-document JSON export preserves full provenance:
 
 ```json
 {
+  "extraction_mode": "hybrid",
+  "doc_languages": {"arxiv:2404.16130": "en", ...},
   "sources": [
     {
       "source_id": "arxiv:2404.16130",
       "title": "...",
       "content_type": "research_paper",
+      "language": "en",
       "entities": [...],
       "relationships": [...],
       "claims": [...]
@@ -271,10 +325,11 @@ The multi-document JSON export preserves full provenance:
     "entities": [...],
     "relationships": [...],
     "claims": [...],
-    "entity_source_map": {
-      "NASA": ["arxiv:2304.04869", "web:planetary-voyager"]
-    }
-  }
+    "entity_source_map": {"NASA": ["arxiv:2304.04869", "web:planetary-voyager"]},
+    "entity_chunk_map": {"NASA": [{"chunk_index": 5, "source_id": "arxiv:2304.04869"}]}
+  },
+  "semantic_entity_groups": [...],
+  "entity_to_semantic_group": {...}
 }
 ```
 
@@ -284,16 +339,18 @@ This provenance carries through to the SQLite database (`source_refs` column on 
 
 ## Scale Characteristics
 
-| Metric | Typical Range | Notes |
-|--------|--------------|-------|
-| Sources | 7 | 4 arXiv + 3 web |
-| Total content | 20-30K chars | With fallbacks; live fetch may be larger |
-| Chunks | 40-60 | At 600-char chunk size |
-| LLM calls | 150-200 | 3 passes × chunks (minus skipped relationship passes) |
-| Runtime | 8-15 min | On Mac mini M1, 8GB RAM |
-| Entities (raw) | 200-400 | Before deduplication |
-| Entities (merged) | 80-150 | After two-phase dedup |
-| Cross-source entities | 5-15 | Entities in 2+ sources |
+| Metric | Abstracts Only | Full PDFs (hybrid mode) |
+|--------|---------------|------------------------|
+| Sources | 7 | 7 |
+| Total content | ~20-30K chars | ~595K chars |
+| Chunks | 40-60 | 50-1,200+ |
+| Entity extraction | LLM (~18s/chunk) | GLiNER (<0.05s/chunk) |
+| LLM calls | 150-200 | Relationships + claims only |
+| Entities (raw) | 200-400 | Hundreds |
+| Entities (merged) | 80-150 | Hundreds |
+| Semantic groups | N/A | Configurable (threshold 0.85) |
+| Cross-source entities | 5-15 | Depends on content overlap |
+| Communities | 8-15 | 300+ |
 
 ---
 

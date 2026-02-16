@@ -1,6 +1,6 @@
 # Phase 1: GraphRAG Engine
 
-> **Dates:** February 14 – 15, 2026
+> **Dates:** February 14 – 16, 2026
 > **Status:** Completed
 > **Branch:** `feature/graphrag-backend-engine`
 > **Artifacts:** 3 Jupyter notebooks implementing the full pipeline
@@ -12,10 +12,12 @@
 We built and validated the entire GraphRAG pipeline — from raw documents to intelligent retrieval — using Jupyter notebooks as a rapid prototyping environment. This is the engine that will power DKIA's overnight processing and morning navigation experience.
 
 By the end of this phase, we had a working system that:
-- Fetches **7 documents** from arXiv and the web (with offline fallbacks)
-- Extracts **80-150 entities**, **40-80 relationships**, and **30-60 claims** using a local 3B-parameter LLM
+- Fetches **7 documents** from arXiv (full PDF text via pymupdf) and the web (with offline fallbacks)
+- Extracts entities using **configurable extraction modes**: pure LLM, pure NLP (GLiNER), or **hybrid** (GLiNER entities + LLM relationships/claims)
+- Extracts **hundreds of entities**, **relationships**, and **claims** from full-text papers (~90K chars each)
+- Performs **two-layer entity refinement**: exact-name cross-document merge + **semantic similarity grouping** via embeddings and Union-Find
 - Builds a **directed knowledge graph** with PageRank centrality scores
-- Detects **meaningful topic communities** using the Louvain algorithm
+- Detects **meaningful topic communities** using the Louvain algorithm (300+ communities at full scale)
 - Generates **LLM-powered community summaries** for each cluster
 - Tracks **entity-to-chunk provenance** — every entity traces back to the exact text passages it was extracted from
 - Renders an **interactive standalone HTML visualization** with Cytoscape.js — click entities to expand their source chunks
@@ -45,17 +47,25 @@ This is exactly what DKIA needs — a system that can process diverse overnight 
 ## The Pipeline at a Glance
 
 ```
-Documents ──→ Chunks ──→ Entities/Relations/Claims ──→ Graph ──→ Communities ──→ Summaries ──→ SQLite ──→ Viz ──→ Embeddings ──→ Retrieval
-   (7)         (40-60)        (80-150 / 40-80 / 30-60)    (NetworkX)  (Louvain)       (LLM)       (persist) (Cytoscape.js) (sqlite-vec) (Triple-factor)
+Documents ──→ Chunks ──→ Extract (GLiNER/LLM) ──→ Merge + Semantic Group ──→ Graph ──→ Communities ──→ Summaries ──→ SQLite ──→ Viz ──→ Embeddings ──→ Retrieval
+   (7)        (50-1200)  (hybrid/nlp/llm mode)    (exact name + embeddings)  (NetworkX)  (Louvain)       (LLM)      (persist) (Cytoscape.js) (sqlite-vec) (Triple-factor)
 ```
 
 Each stage is implemented in one of three notebooks:
 
 | Notebook | Pipeline Stages | Runtime |
 |----------|----------------|---------|
-| `01_graphrag_extraction.ipynb` | Fetch → Chunk → Extract → Merge | 8-15 min |
-| `02_graph_construction_communities.ipynb` | Graph → Communities → Summaries → SQLite → Visualization | 2-4 min |
+| `01_graphrag_extraction.ipynb` | Fetch → Chunk → Extract (hybrid/nlp/llm) → Merge → Semantic Group | Varies by mode (see below) |
+| `02_graph_construction_communities.ipynb` | Graph → Communities → Summaries → SQLite → Visualization | 10-30 min (LLM summaries) |
 | `03_embeddings_vector_search.ipynb` | Embed → Vector Store → Retrieval → Navigator | 2-3 min |
+
+**Extraction mode runtimes** (notebook 01, Mac mini M1 8GB):
+
+| Mode | Entity Extraction | Relationships | Claims | Per-Chunk Total |
+|------|-------------------|---------------|--------|-----------------|
+| `llm` | LLM (~14.8s) | LLM (~1.0s) | LLM (~2.1s) | ~18s |
+| `nlp` | GLiNER (<0.05s) | Co-occurrence (<0.01s) | None | <0.1s |
+| `hybrid` (recommended) | GLiNER (<0.05s) | LLM (~1.0s) | LLM (~2.1s) | ~3s |
 
 Notebooks run sequentially: **01 → 02 → 03**. Each passes data to the next via `extraction_results.json` and `graphrag.db`.
 
@@ -89,7 +99,7 @@ The pipeline processes 7 diverse sources spanning 5+ knowledge domains:
 | 6 | Economics/AI | Web | IMF blog — AI global economy |
 | 7 | Space Exploration | Web | Planetary Society — Voyager mission |
 
-Each source has **hardcoded fallback content** (~1000-1500 characters) so the pipeline runs fully offline.
+arXiv sources are fetched as **full PDFs** (downloaded and extracted via pymupdf, ~90K characters per paper). Each source has **hardcoded fallback content** (~1000-1500 characters) so the pipeline runs fully offline. Configurable `ARXIV_LIMIT`/`WEB_LIMIT` controls allow single-source debugging without running the full 7-source pipeline.
 
 This diversity is deliberate — it stress-tests cross-document entity merging (e.g., "NASA" appears in both JWST and Voyager sources) and validates that community detection produces meaningful clusters even with unrelated topics.
 
@@ -97,17 +107,20 @@ This diversity is deliberate — it stress-tests cross-document entity merging (
 
 ## Scale Achieved
 
-| Metric | What We Got |
-|--------|-------------|
-| Sources | 7 |
-| Total content | ~20-30K characters |
-| Chunks | 40-60 |
-| Entities | 80-150 (after deduplication) |
-| Relationships | 40-80 |
-| Claims | 30-60 |
-| Communities | 8-15 meaningful clusters |
-| LLM calls | ~150-200 |
-| Total runtime | ~15-22 minutes |
+With full PDF content extraction, the pipeline now processes substantially more data:
+
+| Metric | Abstracts Only (initial) | Full PDFs (current) |
+|--------|--------------------------|---------------------|
+| Sources | 7 | 7 |
+| Total content | ~20-30K chars | ~595K chars |
+| Chunks | 40-60 | 50-1,200+ |
+| Entities | 80-150 | Hundreds (mode-dependent) |
+| Relationships | 40-80 | Hundreds |
+| Claims | 30-60 | Hundreds (llm/hybrid only) |
+| Communities | 8-15 | 300+ (at full scale) |
+| Semantic entity groups | N/A | Configurable (0.85 threshold) |
+
+Switching from abstracts to full PDFs increased total content by ~30x. The hybrid extraction mode makes this feasible by using GLiNER for fast entity extraction while keeping LLM quality for relationships and claims.
 
 ---
 
@@ -116,7 +129,7 @@ This diversity is deliberate — it stress-tests cross-document entity merging (
 Each major subsystem has its own wiki page:
 
 - **[[GraphRAG Pipeline Architecture]]** — The 6-stage pipeline explained in detail
-- **[[Multi-Source Ingestion]]** — Source fetching, chunking, entity extraction, cross-document merging
+- **[[Multi-Source Ingestion]]** — Full PDF extraction, chunking, GLiNER/LLM extraction modes, cross-document merging, semantic entity grouping
 - **[[Knowledge Graph and Communities]]** — NetworkX graph, PageRank, Louvain communities, Cytoscape.js visualization with chunk expansion
 - **[[Triple-Factor Retrieval]]** — The scoring formula, content-type-aware temporal decay, Navigator queries
 - **[[Key Learnings and Design Decisions]]** — Every surprise, pitfall, and architectural insight from prototyping
@@ -145,7 +158,7 @@ src/
     └── query.py            # RAG query pipeline
 ```
 
-Key additions for production: retry logic for LLM calls, graceful handling of malformed responses, logging, transaction management, configuration management, and testing.
+Key additions for production: graceful handling of malformed responses, logging, transaction management, configuration management, and testing. Retry logic and skip-on-error resilience are already implemented in the notebooks.
 
 ---
 

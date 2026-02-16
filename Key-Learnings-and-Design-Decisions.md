@@ -187,7 +187,7 @@ For entities appearing in multiple content types, use the **longest half-life** 
 
 Phase 1 ensures each document contributes a clean, consolidated entity. Phase 2 merges across sources and tracks provenance.
 
-**Production implication:** Consider fuzzy matching for near-duplicates (e.g., "FTC" and "FEDERAL TRADE COMMISSION"). The current exact-name matching works because we uppercase everything, but synonym and acronym resolution would improve quality.
+**Production implication:** The semantic entity grouping layer (learning #18) now addresses the fuzzy matching gap. Entities like "FTC" and "FEDERAL TRADE COMMISSION" are grouped by embedding similarity without modifying the original entities.
 
 ---
 
@@ -211,16 +211,20 @@ Phase 1 ensures each document contributes a clean, consolidated entity. Phase 2 
 |----------|--------|---------|
 | Ollama for local LLM | Validated | Metal acceleration works, both models fit in 8GB |
 | `qwen2.5:3b` for extraction | Validated | Good balance of quality/speed, handles JSON extraction with helper |
-| `nomic-embed-text` (768-dim) | Validated | Sufficient quality for entity/chunk similarity, fast inference |
+| `nomic-embed-text` (768-dim) | Validated | Sufficient quality for entity/chunk similarity and semantic grouping |
+| GLiNER for NER | Validated | ~300x faster than LLM, multilingual, zero-shot entity types match project schema |
+| Hybrid extraction mode | Validated | Best trade-off: GLiNER speed for entities + LLM quality for relationships/claims |
 | SQLite + sqlite-vec | Validated | Single-file storage, JOINs across tables, good enough for MVP |
 | NetworkX for graph algorithms | Validated | PageRank, centrality, community detection all work correctly |
 | Louvain for community detection | Validated | Produces meaningful clusters with multi-source data |
 | Triple-factor retrieval | Validated | Better results than pure semantic search |
 | 600-char chunks, 100 overlap | Validated | Good balance for entity extraction, entities aren't split |
 | Multi-source pipeline | Validated | 7 sources, cross-document entity merge works |
+| Full PDF extraction | Validated | 60x more content per paper, dramatically better entity coverage |
 | Content-type-aware decay | Validated | Per-entity half-lives based on source content type |
 | Standalone Cytoscape.js HTML | Validated | Better than Jupyter widgets — full browser tab, no extension issues, same lib as production |
 | Entity-chunk provenance | Validated | Enables tracing entities back to exact source text, critical for explainability |
+| Semantic entity grouping | Validated | Non-destructive overlay catches near-duplicates exact matching misses |
 | Jupyter for prototyping | Validated | Fast iteration, visible intermediate state, executable documentation |
 
 ---
@@ -293,6 +297,95 @@ This map is saved in `extraction_results.json` and consumed by the visualization
 
 ---
 
+### 16. spaCy Is Incompatible with Python 3.14 — GLiNER Is the Better Choice
+
+**The problem:** When the extraction pipeline needed fast NER (to avoid ~18s/chunk LLM calls for entities), spaCy was the obvious first choice. However, spaCy depends on pydantic v1, which fails to build on Python 3.14. The spaCy team hasn't released a pydantic v2 compatible version.
+
+**The solution:** GLiNER (`urchade/gliner_small-v2.1`) — a zero-shot NER model that:
+- Works on Python 3.14 with no compatibility issues
+- Is **multilingual by default** — a single 166 MB model handles English, Spanish, and more (no per-language model downloads like spaCy's `en_core_web_sm`)
+- Specifies entity types **at inference time** — our project schema (`person`, `organization`, etc.) maps directly to GLiNER labels
+- Runs on CPU at ~300x the speed of LLM entity extraction
+
+**Production implication:** GLiNER is a strictly better fit than spaCy for this use case. It removes the dependency on language-specific model downloads, works across Python versions, and the zero-shot approach means entity types can be changed without retraining. The trade-off is that it may miss entities that a fine-tuned model would catch, but for our use case (diverse cross-domain content), zero-shot generality is more important than domain-specific precision.
+
+---
+
+### 17. Hybrid Extraction Is the Sweet Spot
+
+**The discovery:** Pure LLM extraction produces the highest quality but is prohibitively slow at scale (~18s/chunk, ~6.5 hours for all 7 sources with full PDFs). Pure NLP extraction is fast (<0.1s/chunk) but produces lower-quality relationships (co-occurrence only) and no claims.
+
+Hybrid mode is the sweet spot:
+- **Entities via GLiNER** — Fast, good quality, multilingual
+- **Relationships via LLM** — High quality semantic understanding of how entities relate
+- **Claims via LLM** — Factual statements that NLP can't extract
+
+| Mode | Entity Speed | Relationship Quality | Claims | Overall |
+|------|-------------|---------------------|--------|---------|
+| `llm` | ~14.8s/chunk | High | Yes | Best quality, slowest |
+| `nlp` | <0.05s/chunk | Low (co-occurrence) | No | Fastest, lowest quality |
+| `hybrid` | <0.05s/chunk | High | Yes | Best trade-off |
+
+The per-chunk saving is ~15s (entity extraction dominates LLM time). For 1,200 chunks, this saves ~5 hours.
+
+**Production implication:** Make extraction mode configurable. Default to hybrid, but allow users to switch to `nlp` for quick iterations or `llm` for maximum quality. The mode flag is a single variable change.
+
+---
+
+### 18. Semantic Entity Grouping Must Be Non-Destructive
+
+**The problem:** Exact-name entity merging misses near-duplicates like "GRAPH RAG" vs "GRAPHRAG" or "LLM" vs "LARGE LANGUAGE MODEL". The initial instinct was to merge these into a single entity, but that would:
+1. Lose information about how different sources refer to the same concept
+2. Make it impossible to undo bad merges
+3. Corrupt the entity-chunk provenance map
+
+**The solution:** A **non-destructive overlay** — semantic groups are a separate data structure that sits alongside the original entities:
+
+```python
+semantic_entity_groups = [
+    {"group_id": 0, "canonical": "LARGE LANGUAGE MODELS",
+     "members": ["LARGE LANGUAGE MODELS", "LLM", "LLMS"],
+     "member_similarities": {"LLM": 0.923, "LLMS": 0.891}}
+]
+entity_to_semantic_group = {"LLM": 0, "LLMS": 0, "LARGE LANGUAGE MODELS": 0}
+```
+
+Original entities, relationships, claims, and provenance maps remain unchanged. The grouping can be used for:
+- **Compound node visualization** — render grouped entities as nested nodes (quarks inside protons)
+- **Improved deduplication scoring** — boost entities that appear under multiple aliases
+- **Alias resolution** — map alternate names to canonical forms
+
+**The threshold (0.85)** was tuned using the top-25 similar pairs preview. Setting it too low (0.7) would group unrelated entities; too high (0.95) would miss most near-duplicates.
+
+**Union-Find enables transitive grouping:** If "LLM" ~ "LARGE LANGUAGE MODEL" and "LARGE LANGUAGE MODEL" ~ "LARGE LANGUAGE MODELS", all three join the same group. Without transitive closure, indirect matches would be missed.
+
+**Production implication:** Always preserve raw data and build derived structures as overlays. This enables A/B testing of different thresholds, undo functionality, and debugging. The non-destructive approach is more work upfront but prevents data loss.
+
+---
+
+### 19. Full PDFs Produce 30x More Content — Requires Pipeline Resilience
+
+**The discovery:** Switching from arXiv abstracts (~1.5K chars) to full PDF extraction via pymupdf (~90K chars per paper) increased total content from ~20K to ~595K characters. This was essential for entity coverage but introduced new challenges:
+
+1. **LLM timeouts** on dense chunks (methodology sections, tables) that produce large JSON outputs
+2. **PDF artifacts** — page headers, footers, figure captions, and bibliography entries that produce noise entities
+3. **Processing time** increased from minutes to hours for full LLM extraction
+
+**The solution:** Three resilience mechanisms:
+- **Retry logic** (2 attempts with exponential backoff) handles transient timeouts
+- **Skip-on-error** — failed chunks are logged with diagnostics but don't crash the pipeline
+- **Source limits** (`ARXIV_LIMIT`/`WEB_LIMIT`) enable single-source debugging
+
+```
+Chunks: 191 succeeded, 2 skipped
+  [arxiv:2404.16130] chunk 45: TimeoutException: read timed out
+  [arxiv:2404.16130] chunk 112: TimeoutException: read timed out
+```
+
+**Production implication:** Any pipeline processing 1,000+ chunks must be resilient to individual failures. Log everything for post-hoc analysis. Consider pre-filtering PDF content to strip references, figure captions, and acknowledgments — this could reduce chunk count by 30-40%.
+
+---
+
 ## LLM Extraction Performance Benchmarks
 
 During prototyping we benchmarked the per-chunk extraction time for `qwen2.5:3b` running on a Mac mini M1 (8 GB RAM) via Ollama with Metal GPU acceleration. The test used 5 sample chunks from a 26-page arXiv paper (2404.16130, the GraphRAG paper itself).
@@ -349,6 +442,10 @@ The dominant bottleneck is **entity extraction on dense chunks**. When the LLM e
 4. **Skip Jupyter widgets for visualization.** Standalone HTML with Cytoscape.js CDN is more capable, more portable, and eliminates the JupyterLab extension compatibility problem entirely. Widgets add fragile coupling that isn't worth it for complex interactive visualizations.
 
 5. **Track provenance from the start.** The entity-to-chunk mapping should have been built into extraction from day one, not retrofitted. Every derived artifact should carry a reference to its source evidence.
+
+6. **Use hybrid extraction from the start.** Pure LLM extraction was the natural first approach, but it took two iterations (abstracts → full PDFs → realization that LLM extraction doesn't scale) to arrive at the hybrid model. If we'd benchmarked extraction speed before switching to full PDFs, we would have integrated GLiNER earlier.
+
+7. **Design for non-destructive overlays from the start.** The semantic entity grouping works well as a separate overlay, but if we'd established this pattern earlier, the cross-document merge itself could also be an overlay, making the entire pipeline more composable and debuggable.
 
 ---
 
