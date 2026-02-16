@@ -293,6 +293,51 @@ This map is saved in `extraction_results.json` and consumed by the visualization
 
 ---
 
+## LLM Extraction Performance Benchmarks
+
+During prototyping we benchmarked the per-chunk extraction time for `qwen2.5:3b` running on a Mac mini M1 (8 GB RAM) via Ollama with Metal GPU acceleration. The test used 5 sample chunks from a 26-page arXiv paper (2404.16130, the GraphRAG paper itself).
+
+### Per-Chunk Timing
+
+| Step | Avg Time | Notes |
+|------|----------|-------|
+| Entity extraction | 14.8s | High variance: 0.9s (sparse chunks) to 49.7s (dense chunks with 16 entities) |
+| Relationship extraction | 1.0s | Fast — short prompt, constrained output |
+| Claims extraction | 2.1s | Moderate — sometimes produces longer output |
+| **Total per chunk** | **17.8s** | Plus 1.5s sleep between LLM calls in the notebook |
+
+### Pipeline Time Estimates (Full PDF Content)
+
+| Scope | Chunks | Estimated Time |
+|-------|--------|---------------|
+| 1 arXiv paper (GraphRAG, 26 pages) | 193 | ~62 min |
+| All 4 arXiv papers | ~1,200 | ~6.4 hours |
+| All 7 sources (4 arXiv + 3 web) | ~1,243 | ~6.5 hours |
+
+For comparison, when the pipeline used **abstracts only** (~1,500 chars per paper), all 7 sources produced only 52 chunks and completed in minutes. Switching to full PDF content increased total content from ~20K chars to ~595K chars — a 30x increase.
+
+### Bottleneck Analysis
+
+The dominant bottleneck is **entity extraction on dense chunks**. When the LLM encounters content-rich text (introductions, methodology sections), it generates long JSON arrays with many entities, taking up to 50 seconds per chunk. Sparse chunks (references, figure captions, page headers from PDF extraction) take under 1 second.
+
+### Future Performance Improvement Opportunities
+
+1. **Pre-filter PDF content.** Strip references/bibliography sections, figure captions, page headers/footers, and acknowledgments before chunking. These produce noise entities and waste LLM time. Could reduce chunk count by 30-40%.
+
+2. **Batch processing.** Group multiple short chunks into a single LLM call where feasible. Some chunks from PDF extraction are very short (< 100 chars) and could be merged.
+
+3. **Parallel extraction.** Entity, relationship, and claims extraction for *different chunks* are independent. With `OLLAMA_NUM_PARALLEL > 1` (requires more RAM), multiple chunks could be processed concurrently.
+
+4. **Larger model on better hardware.** On a 16 GB+ machine, `llama3.1:8b` would produce higher-quality extraction (fewer parse errors, better entity boundaries) and may actually be faster per-entity due to fewer retries and cleaner output.
+
+5. **Smarter chunking for PDFs.** The current 600-char fixed-size chunking doesn't account for PDF structure. Section-aware chunking (splitting on headings, skipping boilerplate) would produce more semantically coherent chunks and likely improve extraction quality while reducing count.
+
+6. **Remove sleep between calls.** The 1.5s sleep per chunk (added during debugging) accounts for ~30 min of the total time. It can be removed or reduced in production since Ollama handles sequential requests fine.
+
+7. **Cache extraction results.** If the same paper is re-processed (e.g., after a prompt change), only re-extract chunks whose content changed. Store a content hash per chunk to enable incremental re-extraction.
+
+---
+
 ## What We'd Do Differently
 
 1. **Start with multi-source from day one.** The initial single-document prototype produced only 14 entities — too few to see meaningful graph structure. Multi-source should have been the starting point.
