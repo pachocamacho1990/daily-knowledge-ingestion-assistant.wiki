@@ -133,6 +133,7 @@ Each major subsystem has its own wiki page:
 - **[[Knowledge Graph and Communities]]** — NetworkX graph, PageRank, Louvain communities, Cytoscape.js visualization with chunk expansion
 - **[[Triple-Factor Retrieval]]** — The scoring formula, content-type-aware temporal decay, Navigator queries
 - **[[Key Learnings and Design Decisions]]** — Every surprise, pitfall, and architectural insight from prototyping
+- **[[Algorithm Reference]]** — Full scientific-style specification of every algorithmic component, with formal definitions, mathematical equations, Mermaid diagrams, complexity analysis, and empirical benchmarks
 
 ---
 

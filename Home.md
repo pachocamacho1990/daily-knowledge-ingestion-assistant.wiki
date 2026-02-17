@@ -72,6 +72,7 @@ This wiki documents the evolution of DKIA from concept to working product. Each 
 - [[Knowledge Graph and Communities]] — Graph construction, PageRank, Louvain clustering, visualization
 - [[Triple-Factor Retrieval]] — The scoring formula that beats pure semantic search
 - [[Key Learnings and Design Decisions]] — What we discovered during prototyping
+- [[Algorithm Reference]] — Full algorithm specification with mathematical equations, complexity analysis, and empirical results
 
 ---
 

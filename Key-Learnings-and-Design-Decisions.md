@@ -464,4 +464,4 @@ Additionally, groups where fewer than 2 members exist as valid graph nodes are s
 
 ---
 
-← [[Triple-Factor Retrieval]] | [[Home]]
+← [[Triple-Factor Retrieval]] | [[Algorithm Reference]] →
