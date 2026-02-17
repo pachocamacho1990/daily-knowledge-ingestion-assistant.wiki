@@ -217,6 +217,44 @@ This connects the graph-level structure (communities) with the LLM-level underst
 
 A color-coded legend in the sidebar maps community colors to their LLM-generated titles with member counts. Clicking any community entry focuses the graph on that cluster and displays the full summary.
 
+### Semantic Entity Group Compound Nodes
+
+Notebook 01 produces **semantic entity groups** — clusters of entities with similar embeddings (e.g., "GRAPH RAG" / "GRAPHRAG", "LLM" / "LARGE LANGUAGE MODEL"). These are a non-destructive overlay: original entities are preserved, and the grouping sits alongside them as a separate data structure.
+
+The visualization renders these groups as **Cytoscape.js compound/parent nodes** — "quarks inside protons." Member entities are visually nested inside a dashed lime-green container:
+
+| Visual Property | Maps To |
+|----------------|---------|
+| **Dashed border** | Semantic group container (`:parent` selector) |
+| **Lime-green color** (`#bfef45`) | Distinguishes groups from community colors |
+| **Round-rectangle shape** | Visually distinct from entity ellipses |
+| **Label at top** | Canonical entity name for the group |
+
+#### Size Filtering
+
+Not all semantic groups are suitable for compound visualization. A `MAX_COMPOUND_SIZE = 15` filter excludes oversized groups that would wreck the layout. In typical runs:
+- 119 of 123 groups pass the filter
+- 4 groups are excluded (366, 43, 37, 23 members — mostly large author-name clusters)
+- Groups with fewer than 2 valid graph members are also skipped
+
+#### Interaction
+
+- **Click a compound container:** Sidebar shows the canonical name, member count, full member list with cosine similarity scores, and highlights the group's children
+- **Click an entity inside a compound container:** Normal entity info appears (PageRank, community summary, chunk expansion) plus a **semantic group badge** showing which group it belongs to, with the member list and similarity scores
+- **Existing features preserved:** Chunk expansion, community legend, background reset all work unchanged
+
+#### Data Flow
+
+```
+Notebook 01: semantic_entity_groups + entity_to_semantic_group
+    → extraction_results.json
+        → Notebook 02: cyto_semantic_groups dict
+            → SEMANTIC_GROUPS_JSON placeholder in HTML
+                → JavaScript: buildSemanticGroupHtml() + parent node tap handler
+```
+
+The COSE layout handles compound nodes natively — a node with `parent: "sg-{id}"` is automatically positioned inside its parent container.
+
 ---
 
 ## SQLite Schema

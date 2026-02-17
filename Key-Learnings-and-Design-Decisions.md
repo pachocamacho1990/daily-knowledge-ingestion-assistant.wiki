@@ -225,6 +225,7 @@ Phase 1 ensures each document contributes a clean, consolidated entity. Phase 2 
 | Standalone Cytoscape.js HTML | Validated | Better than Jupyter widgets — full browser tab, no extension issues, same lib as production |
 | Entity-chunk provenance | Validated | Enables tracing entities back to exact source text, critical for explainability |
 | Semantic entity grouping | Validated | Non-destructive overlay catches near-duplicates exact matching misses |
+| Compound node visualization | Validated | Cytoscape.js parent nodes render semantic groups as nested containers with MAX_COMPOUND_SIZE filtering |
 | Jupyter for prototyping | Validated | Fast iteration, visible intermediate state, executable documentation |
 
 ---
@@ -428,6 +429,20 @@ The dominant bottleneck is **entity extraction on dense chunks**. When the LLM e
 6. **Remove sleep between calls.** The 1.5s sleep per chunk (added during debugging) accounts for ~30 min of the total time. It can be removed or reduced in production since Ollama handles sequential requests fine.
 
 7. **Cache extraction results.** If the same paper is re-processed (e.g., after a prompt change), only re-extract chunks whose content changed. Store a content hash per chunk to enable incremental re-extraction.
+
+---
+
+### 20. Cytoscape.js Compound Nodes Need Size Filtering
+
+**The problem:** Semantic entity groups vary wildly in size — from 2-member pairs to a 366-member author-name mega-cluster. Rendering all groups as compound containers would produce a few massive containers that dominate the layout and make the graph unusable.
+
+**The solution:** A `MAX_COMPOUND_SIZE = 15` filter that only creates compound nodes for groups with 2-15 valid graph members. This excludes 4 of 123 groups while keeping 119 that are visually meaningful.
+
+Additionally, groups where fewer than 2 members exist as valid graph nodes are silently skipped — this handles the case where grouped entities were filtered out during graph construction (e.g., empty-name entities).
+
+**The data flow:** Semantic groups are exported from notebook 01 as a JSON structure, loaded in notebook 02, converted to Cytoscape.js compound parent nodes (setting `parent: "sg-{id}"` on child entity nodes), and injected into the HTML via placeholder substitution. The `buildSemanticGroupHtml()` JS function renders member lists with similarity scores in the sidebar.
+
+**Production implication:** Any visualization feature that involves grouping variable-size collections needs a size cap. The cap should be configurable and the filtering should be transparent (print how many groups were excluded and why). The COSE layout handles compound nodes well, but performance degrades with very large containers.
 
 ---
 
