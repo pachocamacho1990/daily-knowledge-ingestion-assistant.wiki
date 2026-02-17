@@ -170,15 +170,17 @@ Every visual property carries meaning:
 | **Edge direction** | Relationship direction | Arrow from source → target |
 | **Edge opacity** | — | 60% to reduce visual clutter |
 
-### Layout: COSE
+### Layout: fCOSE
 
-We use the COSE (Compound Spring Embedder) layout — a force-directed algorithm that:
+We use the [fCOSE](https://github.com/iVis-at-Bilkent/cytoscape.js-fcose) (fast Compound Spring Embedder) layout — a force-directed algorithm loaded via CDN that:
 - Pushes unconnected nodes apart (`nodeRepulsion: 8000`)
 - Pulls connected nodes together (`idealEdgeLength: 100`)
 - Applies gravity to keep the graph compact (`gravity: 0.25`)
-- Minimizes node overlap (`nodeOverlap: 20`)
+- Tiles disconnected components neatly (`packComponents: true`)
+- Handles compound/parent nodes (semantic groups) with constraint-based positioning
+- Accounts for label dimensions (`nodeDimensionsIncludeLabels: true`)
 
-COSE naturally clusters communities together because intra-community edges are denser, creating stronger attractive forces within clusters.
+fCOSE was chosen over the built-in COSE layout because it properly tiles disconnected subgraphs, supports compound node hierarchies, and uses spectral initialization for O(n log n) performance. See [[Visualization Optimization]] for the full rationale.
 
 ### Interaction
 
@@ -253,7 +255,7 @@ Notebook 01: semantic_entity_groups + entity_to_semantic_group
                 → JavaScript: buildSemanticGroupHtml() + parent node tap handler
 ```
 
-The COSE layout handles compound nodes natively — a node with `parent: "sg-{id}"` is automatically positioned inside its parent container.
+The fCOSE layout handles compound nodes natively — a node with `parent: "sg-{id}"` is automatically positioned inside its parent container.
 
 ---
 
@@ -293,4 +295,4 @@ idx_sources_source_id    -- Fast source lookup
 
 ---
 
-← [[Multi-Source Ingestion]] | [[Triple-Factor Retrieval]] →
+← [[Multi-Source Ingestion]] | [[Visualization Optimization]] →
