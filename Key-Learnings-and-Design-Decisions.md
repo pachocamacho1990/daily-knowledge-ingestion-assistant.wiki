@@ -216,7 +216,7 @@ Phase 1 ensures each document contributes a clean, consolidated entity. Phase 2 
 | Hybrid extraction mode | Validated | Best trade-off: GLiNER speed for entities + LLM quality for relationships/claims |
 | SQLite + sqlite-vec | Validated | Single-file storage, JOINs across tables, good enough for MVP |
 | NetworkX for graph algorithms | Validated | PageRank, centrality, community detection all work correctly |
-| Louvain for community detection | Validated | Produces meaningful clusters with multi-source data |
+| Leiden for community detection | Validated | Guarantees well-connected communities; replaced Louvain which can produce disconnected clusters |
 | Triple-factor retrieval | Validated | Better results than pure semantic search |
 | 600-char chunks, 100 overlap | Validated | Good balance for entity extraction, entities aren't split |
 | Multi-source pipeline | Validated | 7 sources, cross-document entity merge works |

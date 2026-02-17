@@ -100,7 +100,7 @@ The foundational approach that DKIA's pipeline is based on:
 1. Chunk documents
 2. Extract entities and relationships using an LLM
 3. Build a knowledge graph
-4. Detect communities using Leiden/Louvain
+4. Detect communities using Leiden
 5. Generate community-level summaries
 6. Use graph structure + text embeddings for retrieval
 

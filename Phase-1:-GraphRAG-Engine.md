@@ -17,7 +17,7 @@ By the end of this phase, we had a working system that:
 - Extracts **hundreds of entities**, **relationships**, and **claims** from full-text papers (~90K chars each)
 - Performs **two-layer entity refinement**: exact-name cross-document merge + **semantic similarity grouping** via embeddings and Union-Find
 - Builds a **directed knowledge graph** with PageRank centrality scores
-- Detects **meaningful topic communities** using the Louvain algorithm (300+ communities at full scale)
+- Detects **meaningful topic communities** using the Leiden algorithm (300+ communities at full scale)
 - Generates **LLM-powered community summaries** for each cluster
 - Tracks **entity-to-chunk provenance** — every entity traces back to the exact text passages it was extracted from
 - Renders an **interactive standalone HTML visualization** with Cytoscape.js — click entities to expand their source chunks
@@ -48,7 +48,7 @@ This is exactly what DKIA needs — a system that can process diverse overnight 
 
 ```
 Documents ──→ Chunks ──→ Extract (GLiNER/LLM) ──→ Merge + Semantic Group ──→ Graph ──→ Communities ──→ Summaries ──→ SQLite ──→ Viz ──→ Embeddings ──→ Retrieval
-   (7)        (50-1200)  (hybrid/nlp/llm mode)    (exact name + embeddings)  (NetworkX)  (Louvain)       (LLM)      (persist) (Cytoscape.js) (sqlite-vec) (Triple-factor)
+   (7)        (50-1200)  (hybrid/nlp/llm mode)    (exact name + embeddings)  (NetworkX)  (Leiden)       (LLM)      (persist) (Cytoscape.js) (sqlite-vec) (Triple-factor)
 ```
 
 Each stage is implemented in one of three notebooks:
@@ -130,7 +130,7 @@ Each major subsystem has its own wiki page:
 
 - **[[GraphRAG Pipeline Architecture]]** — The 6-stage pipeline explained in detail
 - **[[Multi-Source Ingestion]]** — Full PDF extraction, chunking, GLiNER/LLM extraction modes, cross-document merging, semantic entity grouping
-- **[[Knowledge Graph and Communities]]** — NetworkX graph, PageRank, Louvain communities, Cytoscape.js visualization with chunk expansion
+- **[[Knowledge Graph and Communities]]** — NetworkX graph, PageRank, Leiden communities, Cytoscape.js visualization with chunk expansion
 - **[[Triple-Factor Retrieval]]** — The scoring formula, content-type-aware temporal decay, Navigator queries
 - **[[Visualization Optimization]]** — Reducing the HTML from 930 KB to ~235 KB: isolate filtering, community collapsing, chunk dedup, fCOSE layout
 - **[[Key Learnings and Design Decisions]]** — Every surprise, pitfall, and architectural insight from prototyping
@@ -151,7 +151,7 @@ src/
 ├── graph/
 │   ├── builder.py          # From notebook 02
 │   ├── metrics.py          # PageRank, centrality
-│   └── communities.py      # Louvain + summarization
+│   └── communities.py      # Leiden + summarization
 ├── retrieval/
 │   ├── embedder.py         # From notebook 03
 │   ├── vector_store.py     # sqlite-vec wrapper

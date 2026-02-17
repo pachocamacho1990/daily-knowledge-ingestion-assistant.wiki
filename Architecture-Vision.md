@@ -155,7 +155,7 @@ user_preferences     — Configuration and personalization
 | **Jinja2 + HTMX** | Frontend | Server-rendered, minimal JS, instant interactivity |
 | **Cytoscape.js** | Graph visualization | Purpose-built for knowledge graphs, built-in algorithms, CSS-like styling |
 | **SQLite + sqlite-vec** | Storage | Zero infra, JOINs across all data types, one file |
-| **NetworkX** | Graph algorithms | Mature library, PageRank, centrality, Louvain community detection |
+| **NetworkX** | Graph algorithms | Mature library, PageRank, centrality, Leiden community detection |
 | **Ollama** | LLM runtime | Local inference, Metal GPU, model swapping, no cloud dependency |
 | **APScheduler** | Scheduling | In-process cron, lightweight, no external service |
 | **trafilatura** | HTML extraction | Best article text extraction from web pages |

@@ -32,7 +32,7 @@ Our implementation follows Microsoft's GraphRAG methodology, adapted for local L
 ┌─────────┐  ┌───────┐  ┌─────────────────┐  ┌──────────────┐  ┌───────────┐  ┌──────────┐  ┌────────────┐
 │ 1.FETCH │─→│2.CHUNK│─→│ 3.EXTRACT       │─→│ 4.MERGE +    │─→│ 5.GRAPH + │─→│ 6.EMBED  │─→│ 7.RETRIEVE │
 │ Sources │  │ Docs  │  │ GLiNER/LLM/Both │  │ SEM. GROUP   │  │ COMMUNITY │  │ Vectors  │  │ Triple-    │
-│ (7 docs)│  │(600ch)│  │ (configurable)  │  │ (Union-Find) │  │ (Louvain) │  │ (vec)    │  │ Factor     │
+│ (7 docs)│  │(600ch)│  │ (configurable)  │  │ (Union-Find) │  │ (Leiden) │  │ (vec)    │  │ Factor     │
 └─────────┘  └───────┘  └─────────────────┘  └──────────────┘  └───────────┘  └──────────┘  └────────────┘
    NB 01       NB 01          NB 01                NB 01            NB 02         NB 03          NB 03
 ```
@@ -178,7 +178,7 @@ SIMILARITY_THRESHOLD = 0.85  # Configurable
 ### Stage 5: Build Graph and Detect Communities
 
 **Input:** Merged entities, relationships, claims
-**Output:** NetworkX DiGraph with PageRank, centrality, and Louvain communities
+**Output:** NetworkX DiGraph with PageRank, centrality, and Leiden communities
 
 See [[Knowledge Graph and Communities]] for the full deep dive.
 
@@ -186,7 +186,7 @@ Key operations:
 - Build a directed graph where entities are nodes and relationships are weighted edges
 - Compute **PageRank** — which entities are most structurally important?
 - Compute **betweenness centrality** — which entities bridge different topic areas?
-- Run **Louvain community detection** — what clusters of related entities emerge?
+- Run **Leiden community detection** — what clusters of related entities emerge?
 - Generate **LLM community summaries** — what is each cluster about?
 - Persist everything to SQLite with a `sources` table tracking provenance
 
@@ -225,7 +225,7 @@ NB 01                          NB 02                          NB 03
 │ Fetch sources    │          │ Load JSON        │          │ Load from SQLite │
 │ Chunk documents  │          │ Build NetworkX   │          │ Generate embeds  │
 │ Extract (hybrid) │──JSON──→│ PageRank + cent. │──SQLite─→│ Store in vec     │
-│ Merge cross-doc  │          │ Louvain communities│        │ Triple-factor    │
+│ Merge cross-doc  │          │ Leiden communities│        │ Triple-factor    │
 │ Semantic grouping│          │ Community summaries│        │ Navigator query  │
 │ Save JSON        │          │ Save to SQLite   │          └──────────────────┘
 └──────────────────┘          │ Cytoscape.js viz │

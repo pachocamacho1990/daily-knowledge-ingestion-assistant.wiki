@@ -81,23 +81,28 @@ This ensures that structurally important entities get boosted in search results,
 
 ## Community Detection
 
-### The Louvain Algorithm
+### The Leiden Algorithm
 
-Communities are clusters of entities that are more densely connected to each other than to the rest of the graph. We use the **Louvain algorithm** — a greedy modularity optimization method that:
+Communities are clusters of entities that are more densely connected to each other than to the rest of the graph. We use the **Leiden algorithm** — a modularity optimization method that guarantees well-connected communities. Unlike Louvain (which can produce internally disconnected communities), Leiden adds a refinement phase ensuring every community is well-connected. The algorithm:
 
 1. Assigns each node to its own community
 2. Iteratively moves nodes to neighboring communities if it increases modularity
 3. Repeats until no improvement is possible
 
 ```python
-partition = community_louvain.best_partition(G_undirected, weight="weight", resolution=1.0)
+# Convert NetworkX graph to igraph for Leiden
+import igraph as ig
+import leidenalg
+
+G_ig = ig.Graph.from_networkx(G_undirected)
+partition = leidenalg.find_partition(G_ig, leidenalg.ModularityVertexPartition, weights="weight")
 ```
 
 The algorithm runs on an **undirected** version of the graph (community structure is about clustering, not directionality).
 
 ### What Communities Reveal
 
-With 7 diverse sources, Louvain typically produces 8-15 communities. Examples:
+With 7 diverse sources, Leiden typically produces 8-15 communities. Examples:
 
 | Community | Theme | Key Members |
 |-----------|-------|-------------|

@@ -95,7 +95,7 @@ flowchart TB
         D3 --> F1[NetworkX DiGraph]
         C2 --> F1
         F1 --> F2[PageRank + Centrality]
-        F1 --> F3[Louvain Communities]
+        F1 --> F3[Leiden Communities]
         F3 -->|LLM| F4[Community Summaries]
         F1 --> F5[SQLite Storage]
     end
@@ -629,9 +629,9 @@ $$v.\text{pagerank}, v.\text{degree\_centrality}, v.\text{betweenness} \in [0, 1
 
 ## 10. Community Detection
 
-### 10.1 Louvain Algorithm
+### 10.1 Leiden Algorithm
 
-Communities are detected using the Louvain algorithm (Blondel et al., 2008), a greedy modularity optimization method operating on the undirected graph.
+Communities are detected using the Leiden algorithm (Traag et al., 2019), which guarantees well-connected communities. Unlike Louvain, Leiden adds a refinement phase after each modularity optimization step. The algorithm operates on the undirected graph.
 
 **Modularity objective:**
 
@@ -998,7 +998,7 @@ A news entity is at 50% relevance after one week; a research paper entity retain
 | Union-Find | $O(p \cdot \alpha(n))$ | $O(n)$ | $p$ = pairs above threshold |
 | Graph construction | $O(e + r)$ | $O(e + r)$ | $r$ = relationships |
 | PageRank | $O(i \cdot (e + r))$ | $O(e)$ | $i$ = iterations (~100) |
-| Louvain | $O(e \cdot \log e)$ | $O(e)$ | Per Blondel et al. |
+| Leiden | $O(e \cdot \log e)$ | $O(e)$ | Per Blondel et al. |
 | Community summaries | $O(k \cdot t_{\text{LLM}})$ | $O(k)$ | $k$ = communities |
 | Embedding generation | $O((e + c) \cdot t_{\text{embed}})$ | $O((e+c) \cdot d)$ | $d$ = 768 |
 | Vector search | $O(n \cdot d)$ | $O(d)$ | Linear scan (sqlite-vec) |

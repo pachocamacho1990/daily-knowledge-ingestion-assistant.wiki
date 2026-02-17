@@ -52,7 +52,7 @@ This wiki documents the evolution of DKIA from concept to working product. Each 
 | NER Model | GLiNER `gliner_small-v2.1` | Zero-shot, multilingual, ~300x faster than LLM extraction |
 | Embedding Model | `nomic-embed-text` (768-dim) | Fast, good quality, local |
 | Database | SQLite + sqlite-vec | No external services, sufficient for MVP scale |
-| Graph Algorithms | NetworkX + python-louvain | PageRank, centrality, community detection |
+| Graph Algorithms | NetworkX + igraph + leidenalg | PageRank, centrality, community detection |
 | Retrieval | Triple-factor scoring | Semantic similarity + temporal decay + graph centrality |
 
 ---
@@ -69,7 +69,7 @@ This wiki documents the evolution of DKIA from concept to working product. Each 
 - [[Phase 1: GraphRAG Engine]] — Overview and what was accomplished
 - [[GraphRAG Pipeline Architecture]] — The 6-stage pipeline from documents to answers
 - [[Multi-Source Ingestion]] — Fetching 7 sources across 5 domains with offline fallbacks
-- [[Knowledge Graph and Communities]] — Graph construction, PageRank, Louvain clustering, visualization
+- [[Knowledge Graph and Communities]] — Graph construction, PageRank, Leiden clustering, visualization
 - [[Triple-Factor Retrieval]] — The scoring formula that beats pure semantic search
 - [[Key Learnings and Design Decisions]] — What we discovered during prototyping
 - [[Algorithm Reference]] — Full algorithm specification with mathematical equations, complexity analysis, and empirical results
