@@ -446,6 +446,129 @@ Additionally, groups where fewer than 2 members exist as valid graph nodes are s
 
 ---
 
+### 21. Cytoscape.js Canvas Needs Explicit Pixel Dimensions
+
+**The problem:** The Cytoscape.js visualization rendered as a pure black screen — no nodes, no edges, no errors in the console. The JSON data was valid (verified by Plotly rendering of the same data), the CDN loaded correctly, and the Cytoscape.js initialization completed without errors.
+
+**Root cause:** The `#cy` container used CSS `flex: 1` for sizing. Cytoscape.js creates an HTML5 canvas element internally that requires explicit pixel dimensions. With flex layout, the computed dimensions were 0x0 — a valid state that produces no error, just a 0x0 canvas.
+
+**The fix:**
+```css
+/* Before (broken — canvas computes to 0x0) */
+#cy { flex: 1; }
+
+/* After (working — container has concrete dimensions) */
+#cy {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 360px;  /* sidebar width */
+  bottom: 0;
+}
+```
+
+**Debugging approach:** Created a minimal test (3 hardcoded nodes, no template) — worked fine. Then used the template with minimal data — sidebar rendered but canvas was black. This isolated the problem to CSS layout, not data or library issues.
+
+**Production implication:** Always verify that the Cytoscape.js container has non-zero pixel dimensions before initialization. Use `getBoundingClientRect()` as a sanity check. This is the #1 cause of "blank graph" bugs and produces zero error output.
+
+---
+
+### 22. Entity IDs Must Be Sanitized for Cytoscape.js CSS Selectors
+
+**The problem:** Nodes rendered in the graph but click handlers silently failed for ~23% of entities. Some operations like `cy.getElementById()` returned empty collections for nodes that were visually present.
+
+**Root cause:** 107 of 466 entities contained characters that break Cytoscape.js CSS selectors: `.#[]():"',\`. Examples: "A. YATES", "ARXIV:202310.13848", "CHUNG ET AL.", "CRISPR-CAS9 (GENE EDITING)". Cytoscape.js uses node IDs as CSS selectors internally — `cy.$('#A. YATES')` is interpreted as ID `A` with class `YATES`.
+
+**The fix:**
+```python
+import re
+_CYTO_UNSAFE = re.compile(r'[.#\[\]():"\',\\]')
+def sanitize_cyto_id(name: str) -> str:
+    return _CYTO_UNSAFE.sub('_', name)
+```
+
+Applied to all element IDs, edge source/target references, and chunk ref keys. Display labels remain unsanitized — users see the original names.
+
+**Production implication:** Any system that uses user-generated strings as CSS selectors or DOM IDs must sanitize them. This includes entity names, tags, categories — anything that flows from data into the DOM. The safest approach is a whitelist (alphanumeric + hyphen + underscore) rather than a blacklist.
+
+---
+
+### 23. Cytoscape.js `cose` Layout Crashes on Compound Nodes with Grandchildren
+
+**The problem:** Clicking a community node to expand its children threw: `undefined is not an object (evaluating 'o.layoutNodes[o.idToIndex[b]].children')`.
+
+**Root cause:** The expand function used `metaNode.children()` to get the entities for relayout, then ran the `cose` layout on them. But entities parented to semantic groups are **grandchildren** of the community node, not direct children. `children()` returned the semantic group containers, and `cose` tried to process them as regular nodes — it looked for their children in its internal `layoutNodes` index and crashed because compound nodes aren't indexed the same way.
+
+**The fix:**
+```javascript
+// Before (crashes — misses grandchildren, cose can't handle compound nodes)
+metaNode.children().layout({ name: 'cose' }).run();
+
+// After (works — gets all descendants, circle handles compounds safely)
+var descendants = metaNode.descendants();
+descendants.filter('node[type != "SEMANTIC_GROUP"]').layout({
+  name: 'circle',
+  ...
+}).run();
+```
+
+`descendants()` traverses the full compound node hierarchy. `circle` layout positions nodes without trying to process parent-child relationships internally.
+
+**Production implication:** When working with Cytoscape.js compound nodes, always use `descendants()` instead of `children()` for layout operations. Avoid `cose` layout on collections that contain compound/parent nodes — it assumes all nodes are leaf nodes. `circle`, `grid`, and `concentric` are safe alternatives.
+
+---
+
+### 24. Cross-Origin Error Masking Hides Real Cytoscape.js Errors
+
+**The problem:** When a community click handler threw an error, `window.onerror` reported: "Script error. Line: 0, Col: 0" — completely useless for debugging.
+
+**Root cause:** The browser's same-origin policy prevents `window.onerror` from seeing error details for exceptions thrown inside callbacks invoked by scripts loaded from a different origin (the Cytoscape.js CDN). The error is real, but its message, file, and line number are masked.
+
+**The fix:** Add try-catch directly inside the event handler:
+```javascript
+cy.on('tap', 'node', function(e) {
+  try {
+    // ... click handling logic ...
+  } catch(err) {
+    document.getElementById('node-info').innerHTML =
+      '<div style="color:red">Click Error: ' + err.message + '</div>';
+  }
+});
+```
+
+This catches the error before it propagates to `window.onerror`, giving the real error message in the UI.
+
+**Production implication:** Any web app that uses CDN-loaded libraries must handle errors inside callbacks, not rely on global error handlers. `window.onerror` is useful for same-origin errors but worthless for CDN callback errors. For production, load Cytoscape.js from the same origin (bundled or self-hosted) to get full error details in global handlers.
+
+---
+
+### 25. Built-In Cytoscape.js Layouts Don't Account for Compound Node Size
+
+**The problem:** After expanding a community (which becomes a large compound node containing children), the `concentric` relayout of top-level nodes produced overlaps. The expanded community's bounding box was much larger than its original meta-node, but the layout positioned it as if it were still small.
+
+**Root cause:** Cytoscape.js built-in layouts (`cose`, `concentric`, `grid`) calculate node positions based on declared dimensions (width/height style properties), not the actual rendered size of compound nodes. A compound node's rendered size is the bounding box of its children — which is only known after the children are placed — but the layout uses the node's style dimensions.
+
+**The fix:** Manual trigonometric positioning for top-level relayout:
+```javascript
+function relayoutTopLevel() {
+  // 1. Measure actual bounding box of expanded communities
+  // 2. Place expanded at center
+  // 3. Calculate outer ring radius = expanded bbox + gap
+  // 4. Arrange collapsed nodes in ring at that radius
+}
+
+function arrangeInCircle(nodes, cx, cy, radius) {
+  nodes.forEach(function(n, i) {
+    var angle = (2 * Math.PI * i) / nodes.length;
+    n.position({ x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) });
+  });
+}
+```
+
+**Production implication:** For any visualization with expand/collapse of compound nodes, do not rely on built-in layouts for the parent-level positioning. Calculate positions manually based on actual bounding boxes. This is more code but guarantees no overlaps.
+
+---
+
 ## What We'd Do Differently
 
 1. **Start with multi-source from day one.** The initial single-document prototype produced only 14 entities — too few to see meaningful graph structure. Multi-source should have been the starting point.
@@ -455,6 +578,8 @@ Additionally, groups where fewer than 2 members exist as valid graph nodes are s
 3. **Profile memory earlier.** The `OLLAMA_MAX_LOADED_MODELS` issue only appeared when we started switching between chat and embedding models. Understanding the memory budget upfront would have saved time.
 
 4. **Skip Jupyter widgets for visualization.** Standalone HTML with Cytoscape.js CDN is more capable, more portable, and eliminates the JupyterLab extension compatibility problem entirely. Widgets add fragile coupling that isn't worth it for complex interactive visualizations.
+
+8. **Extract visualization from notebooks immediately.** Embedding HTML generation in notebook cells creates a 10-30 minute iteration cycle for visual changes. Standalone scripts reading from SQLite regenerate in seconds. The data contract (SQLite schema) should be the boundary from day one.
 
 5. **Track provenance from the start.** The entity-to-chunk mapping should have been built into extraction from day one, not retrofitted. Every derived artifact should carry a reference to its source evidence.
 

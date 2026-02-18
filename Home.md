@@ -33,7 +33,7 @@ This wiki documents the evolution of DKIA from concept to working product. Each 
 | Phase | Dates | Status | Description | Wiki |
 |-------|-------|--------|-------------|------|
 | **Phase 0: Research & Vision** | Feb 6 – 13, 2026 | Completed | Problem statement, market research (30+ products, 25+ OSS), architecture plan, 3 design concepts | [[Phase 0: Research and Vision]] |
-| **Phase 1: GraphRAG Engine** | Feb 14 – 16, 2026 | Completed | Core pipeline: entity extraction (GLiNER hybrid + LLM), knowledge graph, community detection, semantic entity grouping, triple-factor retrieval | [[Phase 1: GraphRAG Engine]] |
+| **Phase 1: GraphRAG Engine** | Feb 14 – 17, 2026 | Completed | Core pipeline: entity extraction (GLiNER hybrid + LLM), knowledge graph, community detection, semantic entity grouping, triple-factor retrieval, standalone visualization | [[Phase 1: GraphRAG Engine]] |
 | Phase 2: Production Modules | — | Upcoming | Extract notebook logic into Python modules (`src/`) | — |
 | Phase 3: FastAPI Backend | — | Upcoming | REST API, SSE streaming, query endpoints | — |
 | Phase 4: Frontend & Visualization | — | Upcoming | Jinja2 + HTMX + Cytoscape.js split-pane UI | — |

@@ -1,6 +1,6 @@
 # Phase 1: GraphRAG Engine
 
-> **Dates:** February 14 – 16, 2026
+> **Dates:** February 14 – 17, 2026
 > **Status:** Completed
 > **Branch:** `feature/graphrag-backend-engine`
 > **Artifacts:** 3 Jupyter notebooks implementing the full pipeline
@@ -132,7 +132,7 @@ Each major subsystem has its own wiki page:
 - **[[Multi-Source Ingestion]]** — Full PDF extraction, chunking, GLiNER/LLM extraction modes, cross-document merging, semantic entity grouping
 - **[[Knowledge Graph and Communities]]** — NetworkX graph, PageRank, Leiden communities, Cytoscape.js visualization with chunk expansion
 - **[[Triple-Factor Retrieval]]** — The scoring formula, content-type-aware temporal decay, Navigator queries
-- **[[Visualization Optimization]]** — Reducing the HTML from 930 KB to ~235 KB: isolate filtering, community collapsing, chunk dedup, fCOSE layout
+- **[[Standalone Visualization]]** — Multi-level Cytoscape.js drill-down: standalone scripts, layout strategy, Cytoscape.js lessons learned, Plotly fallback
 - **[[Key Learnings and Design Decisions]]** — Every surprise, pitfall, and architectural insight from prototyping
 - **[[Algorithm Reference]]** — Full scientific-style specification of every algorithmic component, with formal definitions, mathematical equations, Mermaid diagrams, complexity analysis, and empirical benchmarks
 

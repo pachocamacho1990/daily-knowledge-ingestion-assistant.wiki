@@ -153,114 +153,51 @@ And produces a structured summary with a title, executive summary, and key insig
 
 ![DKIA Knowledge Graph — Interactive Cytoscape.js visualization showing community-colored nodes, PageRank sizing, and sidebar with entity details and community summaries](knowledge-graph.png)
 
-### Why Standalone HTML, Not ipycytoscape
+The visualization has been **extracted from notebook 02 into standalone scripts**. See [[Standalone Visualization]] for full technical details, layout strategy, and Cytoscape.js lessons learned.
 
-We initially implemented visualization using [ipycytoscape](https://github.com/cytoscape/ipycytoscape) — a Jupyter widget wrapping Cytoscape.js. However, we hit a **JupyterLab widget compatibility issue**: JupyterLab installed system-wide (via Homebrew) couldn't see `ipywidgets` installed in the project's virtual environment, so the widget rendered as empty space.
+### Multi-Level Drill-Down
 
-Rather than debug JupyterLab extension plumbing, we switched to **standalone HTML** using Cytoscape.js CDN directly. This turned out to be strictly better:
-- Opens in a full browser tab via `webbrowser.open()` — more screen real estate
-- No widget dependencies or JupyterLab version coupling
-- The same Cytoscape.js library we'll use in production
-- Richer interaction (sidebar panels, tooltips, chunk expansion) that widgets can't easily provide
+The visualization presents the knowledge graph at three levels of detail:
+
+| Level | What You See | Interaction |
+|-------|-------------|-------------|
+| **Level 0** | Community meta-nodes (~40 circles) in concentric rings | Click community to expand |
+| **Level 1** | Entity nodes inside expanded community, arranged in a circle | Click entity for chunks |
+| **Level 2** | Source text chunks as cyan satellite nodes | Hover for full text |
+
+All nodes are circular (ellipse shape) at every level, maintaining consistent visual language.
 
 ### Visual Encoding
 
-Every visual property carries meaning:
+| Visual Property | Maps To |
+|----------------|---------|
+| **Node color** | Community membership (20-color palette) |
+| **Node size** | Member count (Level 0) or PageRank (Level 1) |
+| **Node shape** | Ellipse (circle) at all levels |
+| **Edge direction** | Relationship direction (arrow) |
+| **Dashed green border** | Semantic group container |
 
-| Visual Property | Maps To | Logic |
-|----------------|---------|-------|
-| **Node color** | Community membership | 15-color palette, one per community |
-| **Node size** | PageRank | 20px (lowest) to 80px (highest), linearly scaled |
-| **Node shape** | All ellipse (circle) | Uniform shape for visual clarity |
-| **Edge direction** | Relationship direction | Arrow from source → target |
-| **Edge opacity** | — | 60% to reduce visual clutter |
+### Layout Strategy
 
-### Layout: fCOSE
+- **Level 0:** `concentric` layout — larger communities toward center
+- **Level 1 expand:** Children placed in a circle via manual trigonometric positioning
+- **Relayout after expand:** Expanded community moves to center, collapsed nodes form ring outside (manual `arrangeInCircle()`)
+- **No fCOSE dependency** — all layouts use built-in Cytoscape.js or manual positioning
 
-We use the [fCOSE](https://github.com/iVis-at-Bilkent/cytoscape.js-fcose) (fast Compound Spring Embedder) layout — a force-directed algorithm loaded via CDN that:
-- Pushes unconnected nodes apart (`nodeRepulsion: 8000`)
-- Pulls connected nodes together (`idealEdgeLength: 100`)
-- Applies gravity to keep the graph compact (`gravity: 0.25`)
-- Tiles disconnected components neatly (`packComponents: true`)
-- Handles compound/parent nodes (semantic groups) with constraint-based positioning
-- Accounts for label dimensions (`nodeDimensionsIncludeLabels: true`)
-
-fCOSE was chosen over the built-in COSE layout because it properly tiles disconnected subgraphs, supports compound node hierarchies, and uses spectral initialization for O(n log n) performance. See [[Visualization Optimization]] for the full rationale.
-
-### Interaction
-
-- **Click** an entity node to expand its source text chunks as satellite nodes, and see its community summary in the sidebar
-- **Click** a community in the legend to focus that cluster and see its LLM-generated summary (title, executive summary, key insights)
-- **Hover** over a chunk node to see the full text in a tooltip
-- **Click** a chunk card in the sidebar to highlight the corresponding node in the graph
-- **Drag** nodes to rearrange the layout
-- **Zoom** to explore dense clusters
-- **Fit / Re-layout / Reset** controls in the sidebar
+See [[Standalone Visualization]] for why built-in layouts failed on compound nodes and how manual positioning solved it.
 
 ### Entity-to-Chunk Provenance
 
-A key feature of the visualization is **bidirectional entity-chunk navigation**. When you click an entity:
+Clicking an entity reveals its source text chunks as small cyan nodes arranged in a circle, with dashed edges connecting them. Hovering shows the full text passage. This closes the loop between abstract knowledge (entities) and concrete evidence (text passages).
 
-1. Its source text chunks appear as small cyan nodes arranged in a circle around the entity
-2. Dashed cyan edges connect the entity to its chunks
-3. Hovering over a chunk node shows the full text passage in a tooltip
-4. The sidebar shows expandable chunk cards with source IDs
+### Running the Visualization
 
-This closes the loop between abstract knowledge (entities in the graph) and concrete evidence (the exact text passages they were extracted from). You can trace any entity back to the words that created it.
-
-The provenance data flows through the pipeline as an `entity_chunk_map` — a dict mapping entity names to lists of `{chunk_index, source_id}` references, built during extraction in notebook 01 and consumed by the visualization in notebook 02.
-
-### Community Summaries in the Visualization
-
-Because the visualization runs as the final step in notebook 02 (after LLM community summaries are generated and stored in SQLite), each community's summary is embedded directly in the HTML. This means:
-
-- The **legend** shows each community's LLM-generated title (e.g., "Voyager 1 Space Exploration Community") rather than just "C40"
-- Clicking a **community in the legend** shows the full summary in the sidebar: title, executive summary, key insights, and member list
-- Clicking an **entity node** shows its community summary below the entity details
-
-This connects the graph-level structure (communities) with the LLM-level understanding (what each community means).
-
-### Community Legend
-
-A color-coded legend in the sidebar maps community colors to their LLM-generated titles with member counts. Clicking any community entry focuses the graph on that cluster and displays the full summary.
-
-### Semantic Entity Group Compound Nodes
-
-Notebook 01 produces **semantic entity groups** — clusters of entities with similar embeddings (e.g., "GRAPH RAG" / "GRAPHRAG", "LLM" / "LARGE LANGUAGE MODEL"). These are a non-destructive overlay: original entities are preserved, and the grouping sits alongside them as a separate data structure.
-
-The visualization renders these groups as **Cytoscape.js compound/parent nodes** — "quarks inside protons." Member entities are visually nested inside a dashed lime-green container:
-
-| Visual Property | Maps To |
-|----------------|---------|
-| **Dashed border** | Semantic group container (`:parent` selector) |
-| **Lime-green color** (`#bfef45`) | Distinguishes groups from community colors |
-| **Round-rectangle shape** | Visually distinct from entity ellipses |
-| **Label at top** | Canonical entity name for the group |
-
-#### Size Filtering
-
-Not all semantic groups are suitable for compound visualization. A `MAX_COMPOUND_SIZE = 15` filter excludes oversized groups that would wreck the layout. In typical runs:
-- 119 of 123 groups pass the filter
-- 4 groups are excluded (366, 43, 37, 23 members — mostly large author-name clusters)
-- Groups with fewer than 2 valid graph members are also skipped
-
-#### Interaction
-
-- **Click a compound container:** Sidebar shows the canonical name, member count, full member list with cosine similarity scores, and highlights the group's children
-- **Click an entity inside a compound container:** Normal entity info appears (PageRank, community summary, chunk expansion) plus a **semantic group badge** showing which group it belongs to, with the member list and similarity scores
-- **Existing features preserved:** Chunk expansion, community legend, background reset all work unchanged
-
-#### Data Flow
-
-```
-Notebook 01: semantic_entity_groups + entity_to_semantic_group
-    → extraction_results.json
-        → Notebook 02: cyto_semantic_groups dict
-            → SEMANTIC_GROUPS_JSON placeholder in HTML
-                → JavaScript: buildSemanticGroupHtml() + parent node tap handler
+```bash
+python scripts/generate_viz.py              # Primary: Cytoscape.js multi-level
+python scripts/generate_viz_plotly.py        # Fallback: Plotly (entity or community view)
 ```
 
-The fCOSE layout handles compound nodes natively — a node with `parent: "sg-{id}"` is automatically positioned inside its parent container.
+Regeneration takes seconds — no need to re-run the pipeline.
 
 ---
 
@@ -300,4 +237,4 @@ idx_sources_source_id    -- Fast source lookup
 
 ---
 
-← [[Multi-Source Ingestion]] | [[Visualization Optimization]] →
+← [[Multi-Source Ingestion]] | [[Standalone Visualization]] →
