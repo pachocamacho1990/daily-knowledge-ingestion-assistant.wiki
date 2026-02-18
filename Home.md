@@ -36,9 +36,9 @@ This wiki documents the evolution of DKIA from concept to working product. Each 
 |-------|-------|--------|-------------|------|
 | **Phase 0: Research & Vision** | Feb 6 – 13, 2026 | Completed | Problem statement, market research (30+ products, 25+ OSS), architecture plan, 3 design concepts | [[Phase 0: Research and Vision]] |
 | **Phase 1: GraphRAG Engine** | Feb 14 – 17, 2026 | Completed | Core pipeline: entity extraction (GLiNER hybrid + LLM), knowledge graph, community detection, semantic entity grouping, triple-factor retrieval, standalone visualization | [[Phase 1: GraphRAG Engine]] |
-| Phase 2: Production Modules | — | Upcoming | Extract notebook logic into Python modules (`src/`) | — |
-| Phase 3: FastAPI Backend | — | Upcoming | REST API, SSE streaming, query endpoints | — |
-| Phase 4: Frontend & Visualization | — | Upcoming | Jinja2 + HTMX + Cytoscape.js split-pane UI | — |
+| **Phase 2: Design System & Frontend** | Feb 18, 2026 | Completed | Koine Design System integration, FastAPI scaffold, Navigator + Visualization pane empty states with full design fidelity | [[Phase 2: Design System and Frontend Scaffold]] |
+| Phase 3: Production Modules | — | Upcoming | Extract notebook logic into Python modules (`src/`) | — |
+| Phase 4: Backend & Streaming | — | Upcoming | REST API, SSE streaming, query endpoints | — |
 | Phase 5: Source Connectors | — | Upcoming | RSS, Hacker News, arXiv ingestion with APScheduler | — |
 | Phase 6: Docker Packaging | — | Upcoming | Container deployment on separate Mac | — |
 
@@ -75,6 +75,9 @@ This wiki documents the evolution of DKIA from concept to working product. Each 
 - [[Triple-Factor Retrieval]] — The scoring formula that beats pure semantic search
 - [[Key Learnings and Design Decisions]] — What we discovered during prototyping
 - [[Algorithm Reference]] — Full algorithm specification with mathematical equations, complexity analysis, and empirical results
+
+### Phase 2: Design System & Frontend
+- [[Phase 2: Design System and Frontend Scaffold]] — Overview and what was accomplished
 
 ---
 
