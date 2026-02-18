@@ -36,7 +36,7 @@ This wiki documents the evolution of DKIA from concept to working product. Each 
 |-------|-------|--------|-------------|------|
 | **Phase 0: Research & Vision** | Feb 6 – 13, 2026 | Completed | Problem statement, market research (30+ products, 25+ OSS), architecture plan, 3 design concepts | [[Phase 0: Research and Vision]] |
 | **Phase 1: GraphRAG Engine** | Feb 14 – 17, 2026 | Completed | Core pipeline: entity extraction (GLiNER hybrid + LLM), knowledge graph, community detection, semantic entity grouping, triple-factor retrieval, standalone visualization | [[Phase 1: GraphRAG Engine]] |
-| **Phase 2: Design System & Frontend** | Feb 18, 2026 | Completed | Koine Design System integration, FastAPI scaffold, Navigator + Visualization pane empty states with full design fidelity | [[Phase 2: Design System and Frontend Scaffold]] |
+| **Phase 2: Design System & Frontend** | Feb 18, 2026 | Completed | Koine Design System integration, FastAPI scaffold, Navigator + Visualization panes, Knowledge Graph integration with Koine-themed Cytoscape.js | [[Phase 2: Design System and Frontend Scaffold]] |
 | Phase 3: Production Modules | — | Upcoming | Extract notebook logic into Python modules (`src/`) | — |
 | Phase 4: Backend & Streaming | — | Upcoming | REST API, SSE streaming, query endpoints | — |
 | Phase 5: Source Connectors | — | Upcoming | RSS, Hacker News, arXiv ingestion with APScheduler | — |
