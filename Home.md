@@ -1,5 +1,7 @@
 # Daily Knowledge Ingestion Assistant (DKIA)
 
+starting point: "I feel like everyday I wake up and I look at the internet, social networks, reviews, magazines and ... there is so much information !! it's overwhelming and I don't have enough human lifetime to read and understand all of it", but what if you could ? that's what we are trying to do here. 
+
 **A personal knowledge navigation system that ingests content from multiple sources overnight, builds a knowledge graph, and lets you explore it through conversation and interactive visualization.**
 
 The core belief behind this project: **this is about the future of education** — optimizing how humans learn from large volumes of data.
