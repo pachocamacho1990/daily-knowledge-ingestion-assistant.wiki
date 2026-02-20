@@ -10,6 +10,8 @@ Every prototype surfaces surprises. This page documents what we discovered durin
 
 These learnings directly inform the production architecture.
 
+> **Phase 1 vs Phase 2 Note:** The learnings below are from the Phase 1 prototyping phase using Jupyter notebooks and Cytoscape.js. Many of the Cytoscape.js-specific issues (canvas sizing, entity ID sanitization for CSS selectors, compound node layout crashes) were resolved in Phase 2 by migrating to `3d-force-graph` + `Three.js` WebGL visualization. The broader architectural learnings (extraction resilience, semantic entity grouping, content-type-aware temporal decay, triple-factor retrieval) remain highly relevant.
+
 ---
 
 ## Prompt Engineering Surprises
@@ -222,10 +224,9 @@ Phase 1 ensures each document contributes a clean, consolidated entity. Phase 2 
 | Multi-source pipeline | Validated | 7 sources, cross-document entity merge works |
 | Full PDF extraction | Validated | 60x more content per paper, dramatically better entity coverage |
 | Content-type-aware decay | Validated | Per-entity half-lives based on source content type |
-| Standalone Cytoscape.js HTML | Validated | Better than Jupyter widgets — full browser tab, no extension issues, same lib as production |
+| Standalone HTML visualization | Validated | Better than Jupyter widgets — full browser tab, no extension issues. Phase 2 migrated to `3d-force-graph` + `Three.js` WebGL |
 | Entity-chunk provenance | Validated | Enables tracing entities back to exact source text, critical for explainability |
 | Semantic entity grouping | Validated | Non-destructive overlay catches near-duplicates exact matching misses |
-| Compound node visualization | Validated | Cytoscape.js parent nodes render semantic groups as nested containers with MAX_COMPOUND_SIZE filtering |
 | Jupyter for prototyping | Validated | Fast iteration, visible intermediate state, executable documentation |
 
 ---
@@ -239,11 +240,12 @@ Phase 1 ensures each document contributes a clean, consolidated entity. Phase 2 
 This turned out to be strictly better:
 - Full browser tab instead of a small Jupyter widget
 - No widget extension compatibility issues
-- Same Cytoscape.js library that production will use
 - Richer interaction model (sidebars, tooltips, chunk expansion)
 - Removed two dependencies (ipycytoscape, ipywidgets)
 
-**Production implication:** Jupyter widgets add fragile coupling between Python packages and JupyterLab extensions. For complex visualizations, standalone HTML is more portable and more capable. This also validated our production choice of Cytoscape.js.
+**Production implication:** Jupyter widgets add fragile coupling between Python packages and JupyterLab extensions. For complex visualizations, standalone HTML is more portable and more capable.
+
+> **Phase 2 Update:** The production frontend further evolved this approach by integrating the visualization directly into the FastAPI application using `3d-force-graph` + `Three.js` WebGL, eliminating standalone HTML generation entirely. Graph data is served as static JSON and rendered in the browser as a 3D spherical world map.
 
 ---
 
@@ -432,7 +434,9 @@ The dominant bottleneck is **entity extraction on dense chunks**. When the LLM e
 
 ---
 
-### 20. Cytoscape.js Compound Nodes Need Size Filtering
+### 20. Cytoscape.js Compound Nodes Need Size Filtering (Phase 1)
+
+> **Archived:** This learning is specific to the Phase 1 Cytoscape.js implementation. Phase 2 uses `3d-force-graph` + `Three.js` which does not use compound nodes.
 
 **The problem:** Semantic entity groups vary wildly in size — from 2-member pairs to a 366-member author-name mega-cluster. Rendering all groups as compound containers would produce a few massive containers that dominate the layout and make the graph unusable.
 
@@ -446,7 +450,7 @@ Additionally, groups where fewer than 2 members exist as valid graph nodes are s
 
 ---
 
-### 21. Cytoscape.js Canvas Needs Explicit Pixel Dimensions
+### 21. Cytoscape.js Canvas Needs Explicit Pixel Dimensions (Phase 1)
 
 **The problem:** The Cytoscape.js visualization rendered as a pure black screen — no nodes, no edges, no errors in the console. The JSON data was valid (verified by Plotly rendering of the same data), the CDN loaded correctly, and the Cytoscape.js initialization completed without errors.
 
@@ -473,7 +477,7 @@ Additionally, groups where fewer than 2 members exist as valid graph nodes are s
 
 ---
 
-### 22. Entity IDs Must Be Sanitized for Cytoscape.js CSS Selectors
+### 22. Entity IDs Must Be Sanitized for Cytoscape.js CSS Selectors (Phase 1)
 
 **The problem:** Nodes rendered in the graph but click handlers silently failed for ~23% of entities. Some operations like `cy.getElementById()` returned empty collections for nodes that were visually present.
 
@@ -493,7 +497,7 @@ Applied to all element IDs, edge source/target references, and chunk ref keys. D
 
 ---
 
-### 23. Cytoscape.js `cose` Layout Crashes on Compound Nodes with Grandchildren
+### 23. Cytoscape.js `cose` Layout Crashes on Compound Nodes with Grandchildren (Phase 1)
 
 **The problem:** Clicking a community node to expand its children threw: `undefined is not an object (evaluating 'o.layoutNodes[o.idToIndex[b]].children')`.
 
@@ -518,7 +522,7 @@ descendants.filter('node[type != "SEMANTIC_GROUP"]').layout({
 
 ---
 
-### 24. Cross-Origin Error Masking Hides Real Cytoscape.js Errors
+### 24. Cross-Origin Error Masking Hides Real Cytoscape.js Errors (Phase 1)
 
 **The problem:** When a community click handler threw an error, `window.onerror` reported: "Script error. Line: 0, Col: 0" — completely useless for debugging.
 
@@ -542,7 +546,7 @@ This catches the error before it propagates to `window.onerror`, giving the real
 
 ---
 
-### 25. Built-In Cytoscape.js Layouts Don't Account for Compound Node Size
+### 25. Built-In Cytoscape.js Layouts Don't Account for Compound Node Size (Phase 1)
 
 **The problem:** After expanding a community (which becomes a large compound node containing children), the `concentric` relayout of top-level nodes produced overlaps. The expanded community's bounding box was much larger than its original meta-node, but the layout positioned it as if it were still small.
 
@@ -577,7 +581,7 @@ function arrangeInCircle(nodes, cx, cy, radius) {
 
 3. **Profile memory earlier.** The `OLLAMA_MAX_LOADED_MODELS` issue only appeared when we started switching between chat and embedding models. Understanding the memory budget upfront would have saved time.
 
-4. **Skip Jupyter widgets for visualization.** Standalone HTML with Cytoscape.js CDN is more capable, more portable, and eliminates the JupyterLab extension compatibility problem entirely. Widgets add fragile coupling that isn't worth it for complex interactive visualizations.
+4. **Skip Jupyter widgets for visualization.** Standalone HTML is more capable, more portable, and eliminates the JupyterLab extension compatibility problem entirely. Phase 2 further validated this by moving to `3d-force-graph` + `Three.js` WebGL directly integrated into the FastAPI frontend.
 
 8. **Extract visualization from notebooks immediately.** Embedding HTML generation in notebook cells creates a 10-30 minute iteration cycle for visual changes. Standalone scripts reading from SQLite regenerate in seconds. The data contract (SQLite schema) should be the boundary from day one.
 

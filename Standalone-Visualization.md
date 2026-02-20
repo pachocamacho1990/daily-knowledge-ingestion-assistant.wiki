@@ -3,6 +3,8 @@
 > Part of [[Phase 1: GraphRAG Engine]]
 > Date: February 17, 2026
 
+> **Phase 2 Update:** This page documents the Phase 1 Cytoscape.js standalone visualization prototype. In Phase 2, the knowledge graph was integrated into the FastAPI frontend and migrated to `3d-force-graph` + `Three.js` WebGL with a 3D spherical world map layout. The scripts described here are retained for historical reference but the active visualization is now served by `src/web/static/js/graph.js`. See [[Phase 2: Design System and Frontend Scaffold]] for current implementation details.
+
 ---
 
 ## From Notebook to Standalone Scripts
@@ -26,11 +28,12 @@ Regenerating the visualization takes seconds, not minutes.
 
 ### Scripts
 
-| Script | Purpose | Output |
+| Script | Purpose | Status |
 |--------|---------|--------|
-| `scripts/generate_viz.py` | Primary Cytoscape.js multi-level drill-down | `notebooks/knowledge_graph.html` |
-| `scripts/generate_viz_plotly.py` | Plotly fallback (entity or community views) | `notebooks/knowledge_graph.html` |
-| `scripts/templates/knowledge_graph.html` | Cytoscape.js HTML template with JSON placeholders | (template, not output) |
+| `src/web/static/js/graph.js` | 3d-force-graph + Three.js WebGL visualization | **Active** (Phase 2) |
+| `scripts/generate_viz.py` | Cytoscape.js multi-level drill-down | Deprecated (Phase 1) |
+| `scripts/generate_viz_plotly.py` | Plotly fallback (entity or community views) | Deprecated (Phase 1) |
+| `scripts/templates/knowledge_graph.html` | Cytoscape.js HTML template with JSON placeholders | Deprecated (Phase 1) |
 
 ### Data Flow
 
@@ -77,7 +80,9 @@ Previously, semantic groups and entity-chunk provenance lived only in `extractio
 
 ---
 
-## Multi-Level Drill-Down
+## Multi-Level Drill-Down (Phase 1 Prototype)
+
+> **Note:** This section describes the Phase 1 Cytoscape.js prototype layout. Phase 2 migrated to 3D WebGL using `3d-force-graph` + `Three.js` with a spherical world map layout. Nodes float in 3D space around a central origin; interaction is handled through sidebar panels and mouse-based orbital camera control, not expand/collapse of compound nodes. See [[Phase 2: Design System and Frontend Scaffold]] for current implementation.
 
 The visualization presents the knowledge graph at three levels of detail:
 
@@ -161,7 +166,9 @@ Level 0 uses `concentric` layout with `concentric: function(node) { return node.
 
 ---
 
-## Cytoscape.js Lessons Learned
+## Cytoscape.js Lessons Learned (Phase 1)
+
+> **Archived:** The lessons below are specific to the Phase 1 Cytoscape.js implementation, which is now superseded by `3d-force-graph` + `Three.js` WebGL in Phase 2. These remain valuable for understanding the project's evolution and for anyone working with Cytoscape.js compound nodes.
 
 Three bugs were discovered and fixed during development:
 
@@ -195,7 +202,9 @@ Browser `window.onerror` cannot see error details from callbacks invoked by CDN-
 
 ---
 
-## Plotly Fallback
+## Plotly Fallback (Deprecated)
+
+> **Deprecated:** This Plotly fallback was a Phase 1 debugging tool. The Phase 2 production visualization uses `3d-force-graph` + `Three.js` WebGL directly integrated into the FastAPI frontend.
 
 `scripts/generate_viz_plotly.py` provides a simpler alternative when Cytoscape.js debugging is needed or a static view suffices:
 

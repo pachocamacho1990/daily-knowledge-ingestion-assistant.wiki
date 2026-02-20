@@ -15,7 +15,7 @@ DKIA has two components working side by side:
 | Component | What It Does |
 |-----------|-------------|
 | **The Navigator** | Conversational chat interface (~40% of screen). You drive discovery each morning through questions. The AI has processed everything overnight and guides you on where to look, why it matters, and how to approach it. |
-| **The Visualization Platform** | Interactive knowledge graph powered by Cytoscape.js (~60% of screen). Shows entities, relationships, and topic clusters as a living map. Nodes sized by importance, colored by category, clustered by community. |
+| **The Visualization Platform** | Interactive 3D WebGL knowledge graph powered by `3d-force-graph` + `Three.js` (~60% of screen). Shows entities, relationships, and topic clusters as a spherical world map. Nodes sized by centrality, colored by category, clustered by community. |
 
 ---
 
@@ -36,7 +36,7 @@ This wiki documents the evolution of DKIA from concept to working product. Each 
 |-------|-------|--------|-------------|------|
 | **Phase 0: Research & Vision** | Feb 6 – 13, 2026 | Completed | Problem statement, market research (30+ products, 25+ OSS), architecture plan, 3 design concepts | [[Phase 0: Research and Vision]] |
 | **Phase 1: GraphRAG Engine** | Feb 14 – 17, 2026 | Completed | Core pipeline: entity extraction (GLiNER hybrid + LLM), knowledge graph, community detection, semantic entity grouping, triple-factor retrieval, standalone visualization | [[Phase 1: GraphRAG Engine]] |
-| **Phase 2: Design System & Frontend** | Feb 18, 2026 | Completed | Koine Design System integration, FastAPI scaffold, Navigator + Visualization panes, Knowledge Graph integration with Koine-themed Cytoscape.js | [[Phase 2: Design System and Frontend Scaffold]] |
+| **Phase 2: Design System & Frontend** | Feb 18 -- 19, 2026 | Completed | Koine Design System integration, FastAPI scaffold, Navigator + Visualization panes, 3D WebGL knowledge graph (`3d-force-graph` + `Three.js`) with spherical world map layout, dual Dark/Light theme support, performance optimizations | [[Phase 2: Design System and Frontend Scaffold]] |
 | Phase 3: Production Modules | — | Upcoming | Extract notebook logic into Python modules (`src/`) | — |
 | Phase 4: Backend & Streaming | — | Upcoming | REST API, SSE streaming, query endpoints | — |
 | Phase 5: Source Connectors | — | Upcoming | RSS, Hacker News, arXiv ingestion with APScheduler | — |

@@ -20,7 +20,7 @@ By the end of this phase, we had a working system that:
 - Detects **meaningful topic communities** using the Leiden algorithm (300+ communities at full scale)
 - Generates **LLM-powered community summaries** for each cluster
 - Tracks **entity-to-chunk provenance** — every entity traces back to the exact text passages it was extracted from
-- Renders an **interactive standalone HTML visualization** with Cytoscape.js — click entities to expand their source chunks
+- Renders an **interactive standalone HTML visualization** (Cytoscape.js in Phase 1, migrated to `3d-force-graph` + `Three.js` WebGL in Phase 2) -- click/interact with nodes to view entity details and source chunks
 - Embeds all entities and chunks into a **vector store** (sqlite-vec)
 - Answers questions using **triple-factor retrieval** that combines semantic similarity, temporal relevance, and graph importance
 
@@ -48,7 +48,7 @@ This is exactly what DKIA needs — a system that can process diverse overnight 
 
 ```
 Documents ──→ Chunks ──→ Extract (GLiNER/LLM) ──→ Merge + Semantic Group ──→ Graph ──→ Communities ──→ Summaries ──→ SQLite ──→ Viz ──→ Embeddings ──→ Retrieval
-   (7)        (50-1200)  (hybrid/nlp/llm mode)    (exact name + embeddings)  (NetworkX)  (Leiden)       (LLM)      (persist) (Cytoscape.js) (sqlite-vec) (Triple-factor)
+   (7)        (50-1200)  (hybrid/nlp/llm mode)    (exact name + embeddings)  (NetworkX)  (Leiden)       (LLM)      (persist) (3D WebGL)     (sqlite-vec) (Triple-factor)
 ```
 
 Each stage is implemented in one of three notebooks:
@@ -130,9 +130,9 @@ Each major subsystem has its own wiki page:
 
 - **[[GraphRAG Pipeline Architecture]]** — The 6-stage pipeline explained in detail
 - **[[Multi-Source Ingestion]]** — Full PDF extraction, chunking, GLiNER/LLM extraction modes, cross-document merging, semantic entity grouping
-- **[[Knowledge Graph and Communities]]** — NetworkX graph, PageRank, Leiden communities, Cytoscape.js visualization with chunk expansion
+- **[[Knowledge Graph and Communities]]** — NetworkX graph, PageRank, Leiden communities, 3D WebGL visualization with chunk expansion
 - **[[Triple-Factor Retrieval]]** — The scoring formula, content-type-aware temporal decay, Navigator queries
-- **[[Standalone Visualization]]** — Multi-level Cytoscape.js drill-down: standalone scripts, layout strategy, Cytoscape.js lessons learned, Plotly fallback
+- **[[Standalone Visualization]]** — Phase 1 Cytoscape.js prototype (deprecated; see Phase 2 for current 3d-force-graph implementation)
 - **[[Key Learnings and Design Decisions]]** — Every surprise, pitfall, and architectural insight from prototyping
 - **[[Algorithm Reference]]** — Full scientific-style specification of every algorithmic component, with formal definitions, mathematical equations, Mermaid diagrams, complexity analysis, and empirical benchmarks
 

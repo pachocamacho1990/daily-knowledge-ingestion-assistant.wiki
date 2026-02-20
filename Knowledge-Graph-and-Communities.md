@@ -151,53 +151,48 @@ And produces a structured summary with a title, executive summary, and key insig
 
 ## Interactive Visualization
 
-![DKIA Knowledge Graph — Interactive Cytoscape.js visualization showing community-colored nodes, PageRank sizing, and sidebar with entity details and community summaries](knowledge-graph.png)
+![DKIA Knowledge Graph — Interactive 3D WebGL visualization powered by 3d-force-graph + Three.js, showing a spherical world map with community-colored nodes, PageRank sizing, and sidebar with entity details and community summaries](knowledge-graph.png)
 
-The visualization has been **extracted from notebook 02 into standalone scripts**. See [[Standalone Visualization]] for full technical details, layout strategy, and Cytoscape.js lessons learned.
+The visualization prototype from notebook 02 was initially extracted into standalone scripts using Cytoscape.js (see [[Standalone Visualization]] for Phase 1 historical details). In Phase 2, this was integrated into the FastAPI frontend and migrated to `3d-force-graph` + `Three.js` WebGL with a 3D spherical world map layout. See [[Phase 2: Design System and Frontend Scaffold]] for current implementation details.
 
-### Multi-Level Drill-Down
+### 3D Spherical Layout
 
-The visualization presents the knowledge graph at three levels of detail:
+The 3D WebGL visualization renders the knowledge graph as a spherical world map with force-directed physics:
 
-| Level | What You See | Interaction |
-|-------|-------------|-------------|
-| **Level 0** | Community meta-nodes (~40 circles) in concentric rings | Click community to expand |
-| **Level 1** | Entity nodes inside expanded community, arranged in a circle | Click entity for chunks |
-| **Level 2** | Source text chunks as cyan satellite nodes | Hover for full text |
-
-All nodes are circular (ellipse shape) at every level, maintaining consistent visual language.
+- **Nodes float in 3D space** around a central origin, repelled by each other and pulled toward center by gravity
+- **Spherical geometry:** All nodes are rendered as Three.js spheres, sized by PageRank
+- **Community coloring:** Nodes colored from a 15-color Koine palette based on community assignment
+- **Orbital camera:** User controls rotation and zoom via mouse; camera orbits the spherical graph
+- **Sidebar interaction:** Node/entity details, community summaries, and chunk expansion are shown in a floating sidebar panel
+- **Ghosting:** Non-highlighted nodes are faded (reduced opacity) during interaction for focus
+- **High-contrast labels:** Text labels rendered with outlines for readability on both light and dark 3D backgrounds
 
 ### Visual Encoding
 
 | Visual Property | Maps To |
 |----------------|---------|
-| **Node color** | Community membership (20-color palette) |
-| **Node size** | Member count (Level 0) or PageRank (Level 1) |
-| **Node shape** | Ellipse (circle) at all levels |
-| **Edge direction** | Relationship direction (arrow) |
-| **Dashed green border** | Semantic group container |
+| **Node color** | Community membership (15-color Koine palette, theme-aware) |
+| **Node size** | PageRank (global importance) |
+| **Node geometry** | Three.js spheres |
+| **Edge lines** | Relationship connections (Three.js line segments) |
+| **Opacity** | Highlight state (full opacity for focused, ghosted for background) |
 
-### Layout Strategy
+### Layout Algorithm
 
-- **Level 0:** `concentric` layout — larger communities toward center
-- **Level 1 expand:** Children placed in a circle via manual trigonometric positioning
-- **Relayout after expand:** Expanded community moves to center, collapsed nodes form ring outside (manual `arrangeInCircle()`)
-- **No fCOSE dependency** — all layouts use built-in Cytoscape.js or manual positioning
+The `3d-force-graph` uses a physics-based force-directed algorithm:
 
-See [[Standalone Visualization]] for why built-in layouts failed on compound nodes and how manual positioning solved it.
+- **Repulsive forces:** Nodes push each other apart (inverse-square law)
+- **Gravity:** All nodes pulled toward the origin (0, 0, 0)
+- **Damping:** Velocity damping prevents oscillation and speeds convergence
+- **3D space:** Nodes arrange in full 3D volume, naturally forming community clusters through edge-weight cohesion
+
+No manual positioning is needed -- the physics simulation naturally spreads nodes while maintaining community cohesion through edge weights.
 
 ### Entity-to-Chunk Provenance
 
-Clicking an entity reveals its source text chunks as small cyan nodes arranged in a circle, with dashed edges connecting them. Hovering shows the full text passage. This closes the loop between abstract knowledge (entities) and concrete evidence (text passages).
+Clicking an entity node in the 3D graph (or selecting it in the sidebar) shows its source text chunks in the sidebar panel. Chunk cards are expandable to reveal full text passages. This closes the loop between abstract knowledge (entities) and concrete evidence (text passages).
 
-### Running the Visualization
-
-```bash
-python scripts/generate_viz.py              # Primary: Cytoscape.js multi-level
-python scripts/generate_viz_plotly.py        # Fallback: Plotly (entity or community view)
-```
-
-Regeneration takes seconds — no need to re-run the pipeline.
+> **Phase 1 note:** The Cytoscape.js prototype rendered chunks as satellite nodes orbiting entities. Phase 2 uses sidebar panels for a cleaner, more scalable interaction model.
 
 ---
 

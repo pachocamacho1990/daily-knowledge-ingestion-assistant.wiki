@@ -97,7 +97,7 @@ The system is organized around five agents, each with a distinct responsibility:
 | **Processor Agent** | Nightly | Summarize, extract entities/relationships, generate embeddings, build graph. |
 | **Clustering Agent** | Nightly | Load graph into NetworkX, run community detection, compute metrics, generate landscape summaries. |
 | **Navigator Agent** | Real-time | Embed query, triple-factor retrieval, synthesize answer, stream response. |
-| **Visualization Agent** | Real-time | Serve graph data to Cytoscape.js, support interactive exploration. |
+| **Visualization Agent** | Real-time | Serve graph data to the 3D WebGL frontend (`3d-force-graph` + `Three.js`), support interactive exploration. |
 
 ---
 
@@ -153,7 +153,7 @@ user_preferences     — Configuration and personalization
 | **Python** | 3.12+ | Best ecosystem for ML/NLP, async support, Ollama SDK |
 | **FastAPI** | Web framework | Async, SSE streaming for Navigator, automatic OpenAPI |
 | **Jinja2 + HTMX** | Frontend | Server-rendered, minimal JS, instant interactivity |
-| **Cytoscape.js** | Graph visualization | Purpose-built for knowledge graphs, built-in algorithms, CSS-like styling |
+| **3d-force-graph + Three.js** | 3D WebGL graph visualization | Force-directed physics in 3D space, spherical world map layout, theme-aware rendering, high performance at scale |
 | **SQLite + sqlite-vec** | Storage | Zero infra, JOINs across all data types, one file |
 | **NetworkX** | Graph algorithms | Mature library, PageRank, centrality, Leiden community detection |
 | **Ollama** | LLM runtime | Local inference, Metal GPU, model swapping, no cloud dependency |
@@ -177,7 +177,7 @@ The architecture plan defines a 10-step build sequence, where each step produces
 | 6 | Entity extraction + graph | `entities` + `relationships` tables populated |
 | 7 | Community detection (Levels 2-3) | Communities assigned, landscape summaries generated |
 | 8 | Navigator (Levels 4-5) | Questions answered with triple-factor retrieval, SSE streaming |
-| 9 | Visualization Platform | Cytoscape.js renders real data, click-to-inspect works |
+| 9 | Visualization Platform | 3D WebGL graph renders real data, click-to-inspect works |
 | 10 | Remaining collectors + scheduler | All 3 source types + overnight automation |
 
 **End-to-end verification:** Configure sources → overnight pipeline runs → morning: open Navigator, ask about topics, explore graph, get guided through the day's knowledge.
@@ -190,7 +190,7 @@ The architecture plan defines a 10-step build sequence, where each step produces
 - 3 source connectors: RSS, Hacker News, arXiv (abstracts only)
 - Full processing pipeline through all 5 summarization levels
 - Navigator with triple-factor retrieval + SSE streaming
-- Visualization Platform with Cytoscape.js
+- Visualization Platform with 3d-force-graph (3D WebGL spherical layout)
 - APScheduler for overnight automation
 - Sources management page
 
@@ -199,7 +199,6 @@ The architecture plan defines a 10-step build sequence, where each step produces
 - Full arXiv PDF extraction
 - Content-similarity deduplication (beyond URL-exact)
 - User preference learning from feedback
-- 3D graph visualization mode
 - Audio briefing generation
 
 ---

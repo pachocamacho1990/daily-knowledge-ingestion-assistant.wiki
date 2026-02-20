@@ -228,7 +228,7 @@ NB 01                          NB 02                          NB 03
 │ Merge cross-doc  │          │ Leiden communities│        │ Triple-factor    │
 │ Semantic grouping│          │ Community summaries│        │ Navigator query  │
 │ Save JSON        │          │ Save to SQLite   │          └──────────────────┘
-└──────────────────┘          │ Cytoscape.js viz │
+└──────────────────┘          │ 3D WebGL viz     │
                               └──────────────────┘
 ```
 

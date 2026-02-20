@@ -881,9 +881,11 @@ The LLM generates answers at temperature $T = 0.3$ (balancing creativity with fa
 
 ## 15. Interactive Visualization
 
+> **Phase 2 Update:** This section documents the Phase 1 prototype visualization using Cytoscape.js. In Phase 2, the visualization was migrated to `3d-force-graph` + `Three.js` WebGL with a 3D spherical world map layout, force-directed physics in 3D space, and dual Dark/Light theme support. The visual encoding principles (community coloring, PageRank sizing) remain the same; the rendering technology and layout algorithm changed. See [[Phase 2: Design System and Frontend Scaffold]] for current implementation.
+
 ### 15.1 Visualization Technology
 
-The graph is rendered as a standalone HTML file using Cytoscape.js (v3.30.4) with the COSE (Compound Spring Embedder) force-directed layout.
+The Phase 1 prototype graph was rendered as a standalone HTML file using Cytoscape.js (v3.30.4) with the COSE (Compound Spring Embedder) force-directed layout. Phase 2 migrated to `3d-force-graph` + `Three.js` WebGL with force-directed physics in 3D space.
 
 ### 15.2 Visual Encoding
 
