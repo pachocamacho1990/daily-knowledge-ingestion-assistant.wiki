@@ -58,6 +58,10 @@ flowchart TD
    - Setup `conftest.py` with an ephemeral logic-mirroring local SQLite instance.
    - Wrote unit testing validations for node counts and specific expected structures within `test_graph_service.py` and `test_api_graph.py`.
 
+## Key Learnings & Design Refinements
+1. **Semantic Coloring Beats Thematic Purity:** We initially configured the WebGL 3D graph to inherit dynamic jewel tones or pastel colors from the `data-theme` active on the page. However, in dense, 3D interactive visualizations, subtle themes obscured the user's ability to easily tell which communities were expanded vs. collapsed. **The Fix:** We stripped out the thematic color palettes from the graph rendering engine and implemented a strict, accessible "Traffic Light" semantic system: **Pure Red** (`#ff0000`) for inactive nodes, **Pure Green** (`#00ff00`) for active/expanded nodes, and **Blue** for physical text chunks. All accompanying side-panel legends were wired to sync perfectly with these explicit states.
+2. **Interactive Toggles:** Data visualization scaling required letting users organically remove noisy data. We wired HTML toggle pills directly to the `/api/graph/data` endpoint, enabling parameters like `include_orphans=False` and `min_community_size=2` to trigger immediate backend recalculations and frontend re-renders.
+
 ## What Comes Next
 
 With the visualization decoupled statically from extraction logs and served natively via REST APIs over the master SQLite database:
